@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
@@ -6,10 +7,52 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { User, Bell, Shield, Palette, CreditCard, Globe, Download, Trash2 } from "lucide-react";
+import { User, Bell, Shield, Palette, Download, Trash2 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
+import { ConfiguracaoModal } from "@/components/modals/ConfiguracaoModal";
+import { ExportarModal } from "@/components/modals/ExportarModal";
+import { ConfirmacaoModal } from "@/components/modals/ConfirmacaoModal";
+import { toast } from "@/hooks/use-toast";
 
 export default function Configuracoes() {
+  const [config2faOpen, setConfig2faOpen] = useState(false);
+  const [configSenhaOpen, setConfigSenhaOpen] = useState(false);
+  const [configSessoesOpen, setConfigSessoesOpen] = useState(false);
+  const [exportarOpen, setExportarOpen] = useState(false);
+  const [excluirContaOpen, setExcluirContaOpen] = useState(false);
+  const [temaEscuro, setTemaEscuro] = useState(false);
+
+  const handleSalvarPerfil = () => {
+    toast({
+      title: "Perfil atualizado!",
+      description: "Suas informações foram salvas com sucesso.",
+    });
+  };
+
+  const handleToggleNotificacao = (id: string, checked: boolean) => {
+    toast({
+      title: checked ? "Notificação ativada" : "Notificação desativada",
+      description: `Configuração de ${id} atualizada.`,
+    });
+  };
+
+  const handleToggleTema = (checked: boolean) => {
+    setTemaEscuro(checked);
+    toast({
+      title: checked ? "Tema escuro ativado" : "Tema claro ativado",
+      description: "A aparência foi alterada.",
+    });
+  };
+
+  const handleExcluirConta = () => {
+    toast({
+      title: "Conta excluída",
+      description: "Sua conta foi removida permanentemente.",
+      variant: "destructive",
+    });
+    setExcluirContaOpen(false);
+  };
+
   return (
     <SidebarProvider>
       <div className="min-h-screen flex w-full bg-background">
@@ -52,7 +95,7 @@ export default function Configuracoes() {
                       <Input id="cpf" defaultValue="***.***.***-00" disabled />
                     </div>
                   </div>
-                  <Button>Salvar Alterações</Button>
+                  <Button onClick={handleSalvarPerfil}>Salvar Alterações</Button>
                 </CardContent>
               </Card>
 
@@ -77,7 +120,10 @@ export default function Configuracoes() {
                         <p className="font-medium text-foreground">{item.label}</p>
                         <p className="text-sm text-muted-foreground">{item.desc}</p>
                       </div>
-                      <Switch defaultChecked />
+                      <Switch 
+                        defaultChecked 
+                        onCheckedChange={(checked) => handleToggleNotificacao(item.id, checked)}
+                      />
                     </div>
                   ))}
                 </CardContent>
@@ -98,7 +144,7 @@ export default function Configuracoes() {
                       <p className="font-medium text-foreground">Autenticação em dois fatores</p>
                       <p className="text-sm text-muted-foreground">Adicione uma camada extra de segurança</p>
                     </div>
-                    <Button variant="outline">Configurar</Button>
+                    <Button variant="outline" onClick={() => setConfig2faOpen(true)}>Configurar</Button>
                   </div>
                   <Separator />
                   <div className="flex items-center justify-between py-2">
@@ -106,7 +152,7 @@ export default function Configuracoes() {
                       <p className="font-medium text-foreground">Alterar senha</p>
                       <p className="text-sm text-muted-foreground">Última alteração há 30 dias</p>
                     </div>
-                    <Button variant="outline">Alterar</Button>
+                    <Button variant="outline" onClick={() => setConfigSenhaOpen(true)}>Alterar</Button>
                   </div>
                   <Separator />
                   <div className="flex items-center justify-between py-2">
@@ -114,7 +160,7 @@ export default function Configuracoes() {
                       <p className="font-medium text-foreground">Sessões ativas</p>
                       <p className="text-sm text-muted-foreground">2 dispositivos conectados</p>
                     </div>
-                    <Button variant="outline">Gerenciar</Button>
+                    <Button variant="outline" onClick={() => setConfigSessoesOpen(true)}>Gerenciar</Button>
                   </div>
                 </CardContent>
               </Card>
@@ -134,7 +180,10 @@ export default function Configuracoes() {
                       <p className="font-medium text-foreground">Tema escuro</p>
                       <p className="text-sm text-muted-foreground">Alternar entre tema claro e escuro</p>
                     </div>
-                    <Switch />
+                    <Switch 
+                      checked={temaEscuro}
+                      onCheckedChange={handleToggleTema}
+                    />
                   </div>
                 </CardContent>
               </Card>
@@ -154,7 +203,7 @@ export default function Configuracoes() {
                       <p className="font-medium text-foreground">Exportar dados</p>
                       <p className="text-sm text-muted-foreground">Baixe uma cópia de todos os seus dados</p>
                     </div>
-                    <Button variant="outline">
+                    <Button variant="outline" onClick={() => setExportarOpen(true)}>
                       <Download className="h-4 w-4 mr-2" />
                       Exportar
                     </Button>
@@ -165,7 +214,7 @@ export default function Configuracoes() {
                       <p className="font-medium text-destructive">Excluir conta</p>
                       <p className="text-sm text-muted-foreground">Exclua permanentemente sua conta e dados</p>
                     </div>
-                    <Button variant="destructive">
+                    <Button variant="destructive" onClick={() => setExcluirContaOpen(true)}>
                       <Trash2 className="h-4 w-4 mr-2" />
                       Excluir
                     </Button>
@@ -176,6 +225,20 @@ export default function Configuracoes() {
           </main>
         </div>
       </div>
+
+      <ConfiguracaoModal open={config2faOpen} onOpenChange={setConfig2faOpen} tipo="2fa" />
+      <ConfiguracaoModal open={configSenhaOpen} onOpenChange={setConfigSenhaOpen} tipo="senha" />
+      <ConfiguracaoModal open={configSessoesOpen} onOpenChange={setConfigSessoesOpen} tipo="sessoes" />
+      <ExportarModal open={exportarOpen} onOpenChange={setExportarOpen} tipo="dados" />
+      <ConfirmacaoModal
+        open={excluirContaOpen}
+        onOpenChange={setExcluirContaOpen}
+        titulo="Excluir conta permanentemente?"
+        descricao="Esta ação não pode ser desfeita. Todos os seus dados serão removidos permanentemente."
+        onConfirm={handleExcluirConta}
+        confirmLabel="Sim, excluir minha conta"
+        variant="destructive"
+      />
     </SidebarProvider>
   );
 }

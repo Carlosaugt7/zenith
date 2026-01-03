@@ -1,12 +1,31 @@
+import { useState } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Building2, TrendingUp, TrendingDown, DollarSign, FileText, Users, Package, Receipt } from "lucide-react";
+import { Building2, TrendingUp, TrendingDown, DollarSign, FileText, Package, Receipt } from "lucide-react";
 import { motion } from "framer-motion";
+import { NovaEmpresaModal } from "@/components/modals/NovaEmpresaModal";
+import { toast } from "@/hooks/use-toast";
+
+const modulos = [
+  { icon: FileText, titulo: "Notas Fiscais", desc: "Emitir e gerenciar NF-e", cor: "bg-blue-500" },
+  { icon: Receipt, titulo: "Contas a Pagar", desc: "12 pendentes", cor: "bg-red-500" },
+  { icon: DollarSign, titulo: "Contas a Receber", desc: "8 pendentes", cor: "bg-green-500" },
+  { icon: Package, titulo: "Estoque", desc: "324 produtos", cor: "bg-purple-500" },
+];
 
 export default function Empresa() {
+  const [novaEmpresaOpen, setNovaEmpresaOpen] = useState(false);
+
+  const handleModuloClick = (modulo: typeof modulos[0]) => {
+    toast({
+      title: modulo.titulo,
+      description: `Abrindo módulo de ${modulo.titulo.toLowerCase()}`,
+    });
+  };
+
   return (
     <SidebarProvider>
       <div className="min-h-screen flex w-full bg-background">
@@ -21,7 +40,10 @@ export default function Empresa() {
                   <h1 className="text-2xl font-display font-bold text-foreground">Gestão Empresarial</h1>
                   <p className="text-muted-foreground">Controle financeiro completo para sua empresa</p>
                 </div>
-                <Button className="gradient-primary text-primary-foreground shadow-primary">
+                <Button 
+                  className="gradient-primary text-primary-foreground shadow-primary"
+                  onClick={() => setNovaEmpresaOpen(true)}
+                >
                   <Building2 className="h-4 w-4 mr-2" />
                   Nova Empresa
                 </Button>
@@ -85,19 +107,17 @@ export default function Empresa() {
 
               {/* Módulos */}
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                {[
-                  { icon: FileText, titulo: "Notas Fiscais", desc: "Emitir e gerenciar NF-e", cor: "bg-blue-500" },
-                  { icon: Receipt, titulo: "Contas a Pagar", desc: "12 pendentes", cor: "bg-red-500" },
-                  { icon: DollarSign, titulo: "Contas a Receber", desc: "8 pendentes", cor: "bg-green-500" },
-                  { icon: Package, titulo: "Estoque", desc: "324 produtos", cor: "bg-purple-500" },
-                ].map((modulo, index) => (
+                {modulos.map((modulo, index) => (
                   <motion.div
                     key={modulo.titulo}
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: index * 0.1 }}
                   >
-                    <Card className="hover:shadow-lg transition-shadow cursor-pointer">
+                    <Card 
+                      className="hover:shadow-lg transition-shadow cursor-pointer"
+                      onClick={() => handleModuloClick(modulo)}
+                    >
                       <CardContent className="p-6">
                         <div className={`w-12 h-12 rounded-xl ${modulo.cor} flex items-center justify-center mb-4`}>
                           <modulo.icon className="h-6 w-6 text-white" />
@@ -172,6 +192,8 @@ export default function Empresa() {
           </main>
         </div>
       </div>
+
+      <NovaEmpresaModal open={novaEmpresaOpen} onOpenChange={setNovaEmpresaOpen} />
     </SidebarProvider>
   );
 }

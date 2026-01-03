@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
@@ -7,6 +8,9 @@ import { Plus, Users, UserPlus, Settings, Crown, Eye, Edit, Wallet } from "lucid
 import { motion } from "framer-motion";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { ConvidarMembroModal } from "@/components/modals/ConvidarMembroModal";
+import { NovaContaModal } from "@/components/modals/NovaContaModal";
+import { toast } from "@/hooks/use-toast";
 
 const membros = [
   { id: 1, nome: "João Silva", email: "joao@email.com", role: "admin", gastos: 4500 },
@@ -14,6 +18,30 @@ const membros = [
 ];
 
 export default function Familia() {
+  const [convidarOpen, setConvidarOpen] = useState(false);
+  const [novaContaOpen, setNovaContaOpen] = useState(false);
+
+  const handleVerMembro = (membro: typeof membros[0]) => {
+    toast({
+      title: membro.nome,
+      description: `${membro.email} - Gastos: R$ ${membro.gastos.toLocaleString('pt-BR')}`,
+    });
+  };
+
+  const handleEditarMembro = (membro: typeof membros[0]) => {
+    toast({
+      title: "Editar membro",
+      description: `Editando permissões de ${membro.nome}`,
+    });
+  };
+
+  const handleConfigMembro = (membro: typeof membros[0]) => {
+    toast({
+      title: "Configurações",
+      description: `Configurando ${membro.nome}`,
+    });
+  };
+
   return (
     <SidebarProvider>
       <div className="min-h-screen flex w-full bg-background">
@@ -28,7 +56,10 @@ export default function Familia() {
                   <h1 className="text-2xl font-display font-bold text-foreground">Gestão Familiar</h1>
                   <p className="text-muted-foreground">Gerencie as finanças da sua família</p>
                 </div>
-                <Button className="gradient-primary text-primary-foreground shadow-primary">
+                <Button 
+                  className="gradient-primary text-primary-foreground shadow-primary"
+                  onClick={() => setConvidarOpen(true)}
+                >
                   <UserPlus className="h-4 w-4 mr-2" />
                   Convidar Membro
                 </Button>
@@ -119,13 +150,25 @@ export default function Familia() {
                             </p>
                           </div>
                           <div className="flex gap-1">
-                            <Button size="icon" variant="ghost">
+                            <Button 
+                              size="icon" 
+                              variant="ghost"
+                              onClick={() => handleVerMembro(membro)}
+                            >
                               <Eye className="h-4 w-4" />
                             </Button>
-                            <Button size="icon" variant="ghost">
+                            <Button 
+                              size="icon" 
+                              variant="ghost"
+                              onClick={() => handleEditarMembro(membro)}
+                            >
                               <Edit className="h-4 w-4" />
                             </Button>
-                            <Button size="icon" variant="ghost">
+                            <Button 
+                              size="icon" 
+                              variant="ghost"
+                              onClick={() => handleConfigMembro(membro)}
+                            >
                               <Settings className="h-4 w-4" />
                             </Button>
                           </div>
@@ -140,7 +183,11 @@ export default function Familia() {
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between">
                   <CardTitle>Contas Compartilhadas</CardTitle>
-                  <Button variant="outline" size="sm">
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => setNovaContaOpen(true)}
+                  >
                     <Plus className="h-4 w-4 mr-2" />
                     Adicionar
                   </Button>
@@ -170,6 +217,9 @@ export default function Familia() {
           </main>
         </div>
       </div>
+
+      <ConvidarMembroModal open={convidarOpen} onOpenChange={setConvidarOpen} />
+      <NovaContaModal open={novaContaOpen} onOpenChange={setNovaContaOpen} />
     </SidebarProvider>
   );
 }

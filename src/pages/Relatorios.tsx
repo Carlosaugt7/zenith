@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
@@ -5,6 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { FileText, Download, BarChart3, PieChart, TrendingUp, Calendar, Filter } from "lucide-react";
 import { motion } from "framer-motion";
+import { FiltroModal } from "@/components/modals/FiltroModal";
+import { ExportarModal } from "@/components/modals/ExportarModal";
+import { toast } from "@/hooks/use-toast";
 
 const relatorios = [
   { id: 1, nome: "Demonstrativo de Resultados (DRE)", descricao: "Receitas, despesas e lucro do período", icon: BarChart3, cor: "bg-blue-500" },
@@ -16,6 +20,25 @@ const relatorios = [
 ];
 
 export default function Relatorios() {
+  const [filtroOpen, setFiltroOpen] = useState(false);
+  const [exportarOpen, setExportarOpen] = useState(false);
+  const [relatorioSelecionado, setRelatorioSelecionado] = useState<string>("");
+
+  const handleExportar = (relatorio: typeof relatorios[0], formato: string) => {
+    setRelatorioSelecionado(relatorio.nome);
+    toast({
+      title: "Exportando relatório",
+      description: `${relatorio.nome} em formato ${formato.toUpperCase()}`,
+    });
+  };
+
+  const handleBaixarHistorico = (nome: string) => {
+    toast({
+      title: "Download iniciado",
+      description: `Baixando ${nome}`,
+    });
+  };
+
   return (
     <SidebarProvider>
       <div className="min-h-screen flex w-full bg-background">
@@ -31,7 +54,7 @@ export default function Relatorios() {
                   <p className="text-muted-foreground">Gere relatórios detalhados das suas finanças</p>
                 </div>
                 <div className="flex gap-2">
-                  <Button variant="outline">
+                  <Button variant="outline" onClick={() => setFiltroOpen(true)}>
                     <Filter className="h-4 w-4 mr-2" />
                     Filtrar Período
                   </Button>
@@ -84,11 +107,21 @@ export default function Relatorios() {
                             <h3 className="font-semibold text-foreground mb-1">{relatorio.nome}</h3>
                             <p className="text-sm text-muted-foreground mb-4">{relatorio.descricao}</p>
                             <div className="flex gap-2">
-                              <Button size="sm" variant="outline" className="flex-1">
+                              <Button 
+                                size="sm" 
+                                variant="outline" 
+                                className="flex-1"
+                                onClick={() => handleExportar(relatorio, "pdf")}
+                              >
                                 <Download className="h-4 w-4 mr-1" />
                                 PDF
                               </Button>
-                              <Button size="sm" variant="outline" className="flex-1">
+                              <Button 
+                                size="sm" 
+                                variant="outline" 
+                                className="flex-1"
+                                onClick={() => handleExportar(relatorio, "excel")}
+                              >
                                 <Download className="h-4 w-4 mr-1" />
                                 Excel
                               </Button>
@@ -121,7 +154,11 @@ export default function Relatorios() {
                             <p className="text-sm text-muted-foreground">{item.data}</p>
                           </div>
                         </div>
-                        <Button size="sm" variant="ghost">
+                        <Button 
+                          size="sm" 
+                          variant="ghost"
+                          onClick={() => handleBaixarHistorico(item.nome)}
+                        >
                           <Download className="h-4 w-4" />
                         </Button>
                       </div>
@@ -133,6 +170,9 @@ export default function Relatorios() {
           </main>
         </div>
       </div>
+
+      <FiltroModal open={filtroOpen} onOpenChange={setFiltroOpen} tipo="relatorios" />
+      <ExportarModal open={exportarOpen} onOpenChange={setExportarOpen} tipo={relatorioSelecionado} />
     </SidebarProvider>
   );
 }
