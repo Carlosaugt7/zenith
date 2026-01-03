@@ -5,6 +5,16 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
 import Dashboard from "./pages/Dashboard";
+import Contas from "./pages/Contas";
+import Transacoes from "./pages/Transacoes";
+import Cartoes from "./pages/Cartoes";
+import Investimentos from "./pages/Investimentos";
+import Metas from "./pages/Metas";
+import Relatorios from "./pages/Relatorios";
+import Familia from "./pages/Familia";
+import Empresa from "./pages/Empresa";
+import Configuracoes from "./pages/Configuracoes";
+import Ajuda from "./pages/Ajuda";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -18,6 +28,16 @@ const App = () => (
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/contas" element={<Contas />} />
+          <Route path="/transacoes" element={<Transacoes />} />
+          <Route path="/cartoes" element={<Cartoes />} />
+          <Route path="/investimentos" element={<Investimentos />} />
+          <Route path="/metas" element={<Metas />} />
+          <Route path="/relatorios" element={<Relatorios />} />
+          <Route path="/familia" element={<Familia />} />
+          <Route path="/empresa" element={<Empresa />} />
+          <Route path="/configuracoes" element={<Configuracoes />} />
+          <Route path="/ajuda" element={<Ajuda />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

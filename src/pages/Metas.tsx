@@ -1,0 +1,124 @@
+import { SidebarProvider } from "@/components/ui/sidebar";
+import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
+import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Plus, Target, Car, Home, Plane, GraduationCap, Smartphone, TrendingUp } from "lucide-react";
+import { motion } from "framer-motion";
+import { Progress } from "@/components/ui/progress";
+
+const metas = [
+  { id: 1, nome: "Reserva de Emergência", icon: Target, valor: 30000, atual: 22500, prazo: "Dez 2026", cor: "bg-blue-500" },
+  { id: 2, nome: "Carro Novo", icon: Car, valor: 80000, atual: 35000, prazo: "Jun 2027", cor: "bg-green-500" },
+  { id: 3, nome: "Entrada Apartamento", icon: Home, valor: 150000, atual: 45000, prazo: "Dez 2028", cor: "bg-purple-500" },
+  { id: 4, nome: "Viagem Europa", icon: Plane, valor: 25000, atual: 12000, prazo: "Jul 2026", cor: "bg-orange-500" },
+  { id: 5, nome: "MBA", icon: GraduationCap, valor: 45000, atual: 15000, prazo: "Mar 2027", cor: "bg-pink-500" },
+  { id: 6, nome: "iPhone Novo", icon: Smartphone, valor: 8000, atual: 6500, prazo: "Mar 2026", cor: "bg-cyan-500" },
+];
+
+export default function Metas() {
+  const totalMetas = metas.reduce((acc, m) => acc + m.valor, 0);
+  const totalAtual = metas.reduce((acc, m) => acc + m.atual, 0);
+
+  return (
+    <SidebarProvider>
+      <div className="min-h-screen flex w-full bg-background">
+        <DashboardSidebar />
+        <div className="flex-1 flex flex-col">
+          <DashboardHeader />
+          <main className="flex-1 p-6 overflow-auto">
+            <div className="max-w-7xl mx-auto space-y-6">
+              {/* Header */}
+              <div className="flex items-center justify-between">
+                <div>
+                  <h1 className="text-2xl font-display font-bold text-foreground">Metas Financeiras</h1>
+                  <p className="text-muted-foreground">Acompanhe seus objetivos e conquistas</p>
+                </div>
+                <Button className="gradient-primary text-primary-foreground shadow-primary">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Nova Meta
+                </Button>
+              </div>
+
+              {/* Resumo Geral */}
+              <Card className="bg-gradient-to-r from-primary/10 via-accent/10 to-success/10 border-primary/20">
+                <CardContent className="p-6">
+                  <div className="grid gap-6 md:grid-cols-3">
+                    <div>
+                      <p className="text-sm text-muted-foreground mb-1">Total das Metas</p>
+                      <p className="text-2xl font-bold text-foreground">
+                        R$ {totalMetas.toLocaleString('pt-BR')}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground mb-1">Já Acumulado</p>
+                      <p className="text-2xl font-bold text-success">
+                        R$ {totalAtual.toLocaleString('pt-BR')}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground mb-1">Progresso Geral</p>
+                      <div className="flex items-center gap-2">
+                        <Progress value={(totalAtual / totalMetas) * 100} className="flex-1 h-3" />
+                        <span className="text-sm font-medium">{Math.round((totalAtual / totalMetas) * 100)}%</span>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Grid de Metas */}
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {metas.map((meta, index) => {
+                  const progresso = (meta.atual / meta.valor) * 100;
+                  return (
+                    <motion.div
+                      key={meta.id}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: index * 0.1 }}
+                    >
+                      <Card className="hover:shadow-lg transition-shadow h-full">
+                        <CardContent className="p-6">
+                          <div className="flex items-start justify-between mb-4">
+                            <div className={`w-12 h-12 rounded-xl ${meta.cor} flex items-center justify-center`}>
+                              <meta.icon className="h-6 w-6 text-white" />
+                            </div>
+                            <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">
+                              {meta.prazo}
+                            </span>
+                          </div>
+                          <h3 className="font-semibold text-foreground mb-2">{meta.nome}</h3>
+                          <div className="space-y-3">
+                            <div className="flex justify-between text-sm">
+                              <span className="text-muted-foreground">
+                                R$ {meta.atual.toLocaleString('pt-BR')}
+                              </span>
+                              <span className="text-foreground font-medium">
+                                R$ {meta.valor.toLocaleString('pt-BR')}
+                              </span>
+                            </div>
+                            <Progress value={progresso} className="h-2" />
+                            <div className="flex justify-between items-center">
+                              <span className={`text-sm font-medium ${progresso >= 80 ? 'text-success' : 'text-muted-foreground'}`}>
+                                {Math.round(progresso)}% concluído
+                              </span>
+                              <div className="flex items-center gap-1 text-success">
+                                <TrendingUp className="h-3 w-3" />
+                                <span className="text-xs">No prazo</span>
+                              </div>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            </div>
+          </main>
+        </div>
+      </div>
+    </SidebarProvider>
+  );
+}

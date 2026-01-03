@@ -30,9 +30,10 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { useState } from "react";
+import { useLocation } from "react-router-dom";
 
 const mainMenuItems = [
-  { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard", active: true },
+  { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard" },
   { icon: Wallet, label: "Contas", href: "/contas" },
   { icon: ArrowUpDown, label: "Transações", href: "/transacoes" },
   { icon: CreditCard, label: "Cartões", href: "/cartoes" },
@@ -53,6 +54,8 @@ const supportItems = [
 
 export function DashboardSidebar() {
   const [isManagementOpen, setIsManagementOpen] = useState(true);
+  const location = useLocation();
+  const currentPath = location.pathname;
 
   return (
     <Sidebar className="border-r border-border">
@@ -81,7 +84,7 @@ export function DashboardSidebar() {
                   <SidebarMenuButton
                     asChild
                     className={`w-full justify-start gap-3 px-3 py-2.5 rounded-lg transition-all ${
-                      item.active
+                      currentPath === item.href
                         ? "bg-primary text-primary-foreground shadow-primary"
                         : "hover:bg-muted text-foreground"
                     }`}
