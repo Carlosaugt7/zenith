@@ -1,11 +1,15 @@
+import { useState } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, Target, Car, Home, Plane, GraduationCap, Smartphone, TrendingUp } from "lucide-react";
+import { Plus, Target, Car, Home, Plane, GraduationCap, Smartphone, TrendingUp, PlusCircle } from "lucide-react";
 import { motion } from "framer-motion";
 import { Progress } from "@/components/ui/progress";
+import { NovaMetaModal } from "@/components/modals/NovaMetaModal";
+import { NovaTransacaoModal } from "@/components/modals/NovaTransacaoModal";
+import { toast } from "@/hooks/use-toast";
 
 const metas = [
   { id: 1, nome: "Reserva de Emergência", icon: Target, valor: 30000, atual: 22500, prazo: "Dez 2026", cor: "bg-blue-500" },
@@ -17,8 +21,24 @@ const metas = [
 ];
 
 export default function Metas() {
+  const [novaMetaOpen, setNovaMetaOpen] = useState(false);
+  const [depositarOpen, setDepositarOpen] = useState(false);
+  const [metaSelecionada, setMetaSelecionada] = useState<typeof metas[0] | null>(null);
+
   const totalMetas = metas.reduce((acc, m) => acc + m.valor, 0);
   const totalAtual = metas.reduce((acc, m) => acc + m.atual, 0);
+
+  const handleDepositar = (meta: typeof metas[0]) => {
+    setMetaSelecionada(meta);
+    setDepositarOpen(true);
+  };
+
+  const handleVerDetalhes = (meta: typeof metas[0]) => {
+    toast({
+      title: meta.nome,
+      description: `Progresso: R$ ${meta.atual.toLocaleString('pt-BR')} de R$ ${meta.valor.toLocaleString('pt-BR')} | Prazo: ${meta.prazo}`,
+    });
+  };
 
   return (
     <SidebarProvider>
@@ -34,7 +54,10 @@ export default function Metas() {
                   <h1 className="text-2xl font-display font-bold text-foreground">Metas Financeiras</h1>
                   <p className="text-muted-foreground">Acompanhe seus objetivos e conquistas</p>
                 </div>
-                <Button className="gradient-primary text-primary-foreground shadow-primary">
+                <Button 
+                  className="gradient-primary text-primary-foreground shadow-primary"
+                  onClick={() => setNovaMetaOpen(true)}
+                >
                   <Plus className="h-4 w-4 mr-2" />
                   Nova Meta
                 </Button>
@@ -81,7 +104,10 @@ export default function Metas() {
                       <Card className="hover:shadow-lg transition-shadow h-full">
                         <CardContent className="p-6">
                           <div className="flex items-start justify-between mb-4">
-                            <div className={`w-12 h-12 rounded-xl ${meta.cor} flex items-center justify-center`}>
+                            <div 
+                              className={`w-12 h-12 rounded-xl ${meta.cor} flex items-center justify-center cursor-pointer`}
+                              onClick={() => handleVerDetalhes(meta)}
+                            >
                               <meta.icon className="h-6 w-6 text-white" />
                             </div>
                             <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">
@@ -103,10 +129,15 @@ export default function Metas() {
                               <span className={`text-sm font-medium ${progresso >= 80 ? 'text-success' : 'text-muted-foreground'}`}>
                                 {Math.round(progresso)}% concluído
                               </span>
-                              <div className="flex items-center gap-1 text-success">
-                                <TrendingUp className="h-3 w-3" />
-                                <span className="text-xs">No prazo</span>
-                              </div>
+                              <Button 
+                                size="sm" 
+                                variant="outline" 
+                                className="gap-1"
+                                onClick={() => handleDepositar(meta)}
+                              >
+                                <PlusCircle className="h-3 w-3" />
+                                Depositar
+                              </Button>
                             </div>
                           </div>
                         </CardContent>
@@ -119,6 +150,13 @@ export default function Metas() {
           </main>
         </div>
       </div>
+
+      <NovaMetaModal open={novaMetaOpen} onOpenChange={setNovaMetaOpen} />
+      <NovaTransacaoModal 
+        open={depositarOpen} 
+        onOpenChange={setDepositarOpen}
+        tipo="receita"
+      />
     </SidebarProvider>
   );
 }

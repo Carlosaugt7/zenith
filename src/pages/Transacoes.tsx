@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
@@ -6,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Plus, Search, Filter, ArrowUpRight, ArrowDownLeft, Download } from "lucide-react";
 import { motion } from "framer-motion";
+import { NovaTransacaoModal } from "@/components/modals/NovaTransacaoModal";
+import { FiltroModal } from "@/components/modals/FiltroModal";
+import { ExportarModal } from "@/components/modals/ExportarModal";
 
 const transacoes = [
   { id: 1, descricao: "Salário", categoria: "Receita", valor: 8500, tipo: "entrada", data: "01/01/2026", conta: "Nubank" },
@@ -19,6 +23,16 @@ const transacoes = [
 ];
 
 export default function Transacoes() {
+  const [novaTransacaoOpen, setNovaTransacaoOpen] = useState(false);
+  const [filtroOpen, setFiltroOpen] = useState(false);
+  const [exportarOpen, setExportarOpen] = useState(false);
+  const [busca, setBusca] = useState("");
+
+  const transacoesFiltradas = transacoes.filter(t => 
+    t.descricao.toLowerCase().includes(busca.toLowerCase()) ||
+    t.categoria.toLowerCase().includes(busca.toLowerCase())
+  );
+
   return (
     <SidebarProvider>
       <div className="min-h-screen flex w-full bg-background">
@@ -33,7 +47,10 @@ export default function Transacoes() {
                   <h1 className="text-2xl font-display font-bold text-foreground">Transações</h1>
                   <p className="text-muted-foreground">Visualize e gerencie suas movimentações</p>
                 </div>
-                <Button className="gradient-primary text-primary-foreground shadow-primary">
+                <Button 
+                  className="gradient-primary text-primary-foreground shadow-primary"
+                  onClick={() => setNovaTransacaoOpen(true)}
+                >
                   <Plus className="h-4 w-4 mr-2" />
                   Nova Transação
                 </Button>
@@ -45,13 +62,18 @@ export default function Transacoes() {
                   <div className="flex flex-col sm:flex-row gap-4">
                     <div className="relative flex-1">
                       <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input placeholder="Buscar transações..." className="pl-10" />
+                      <Input 
+                        placeholder="Buscar transações..." 
+                        className="pl-10"
+                        value={busca}
+                        onChange={(e) => setBusca(e.target.value)}
+                      />
                     </div>
-                    <Button variant="outline">
+                    <Button variant="outline" onClick={() => setFiltroOpen(true)}>
                       <Filter className="h-4 w-4 mr-2" />
                       Filtros
                     </Button>
-                    <Button variant="outline">
+                    <Button variant="outline" onClick={() => setExportarOpen(true)}>
                       <Download className="h-4 w-4 mr-2" />
                       Exportar
                     </Button>
@@ -66,13 +88,13 @@ export default function Transacoes() {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
-                    {transacoes.map((transacao, index) => (
+                    {transacoesFiltradas.map((transacao, index) => (
                       <motion.div
                         key={transacao.id}
                         initial={{ opacity: 0, x: -20 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: index * 0.05 }}
-                        className="flex items-center justify-between p-4 rounded-lg bg-muted/50 hover:bg-muted transition-colors"
+                        className="flex items-center justify-between p-4 rounded-lg bg-muted/50 hover:bg-muted transition-colors cursor-pointer"
                       >
                         <div className="flex items-center gap-4">
                           <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
@@ -106,6 +128,10 @@ export default function Transacoes() {
           </main>
         </div>
       </div>
+
+      <NovaTransacaoModal open={novaTransacaoOpen} onOpenChange={setNovaTransacaoOpen} />
+      <FiltroModal open={filtroOpen} onOpenChange={setFiltroOpen} tipo="transacoes" />
+      <ExportarModal open={exportarOpen} onOpenChange={setExportarOpen} tipo="transações" />
     </SidebarProvider>
   );
 }

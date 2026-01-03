@@ -1,10 +1,11 @@
+import { useState } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { HelpCircle, Search, MessageCircle, Book, Video, Mail, ChevronRight } from "lucide-react";
+import { HelpCircle, Search, MessageCircle, Book, Video, Mail } from "lucide-react";
 import { motion } from "framer-motion";
 import {
   Accordion,
@@ -12,6 +13,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { toast } from "@/hooks/use-toast";
 
 const categorias = [
   { icon: Book, titulo: "Guia de Início", desc: "Aprenda o básico do Zenith", cor: "bg-blue-500" },
@@ -30,6 +32,41 @@ const faqs = [
 ];
 
 export default function Ajuda() {
+  const [busca, setBusca] = useState("");
+
+  const handleCategoriaClick = (categoria: typeof categorias[0]) => {
+    if (categoria.titulo === "Chat de Suporte") {
+      toast({
+        title: "Chat iniciado",
+        description: "Um agente irá atendê-lo em breve.",
+      });
+    } else if (categoria.titulo === "E-mail") {
+      window.location.href = "mailto:suporte@zenith.com.br";
+    } else if (categoria.titulo === "Tutoriais em Vídeo") {
+      toast({
+        title: "Tutoriais",
+        description: "Abrindo biblioteca de tutoriais...",
+      });
+    } else if (categoria.titulo === "Guia de Início") {
+      toast({
+        title: "Guia de Início",
+        description: "Abrindo guia para iniciantes...",
+      });
+    }
+  };
+
+  const handleIniciarConversa = () => {
+    toast({
+      title: "Chat de suporte",
+      description: "Conectando com um agente de suporte...",
+    });
+  };
+
+  const faqsFiltradas = faqs.filter(faq => 
+    faq.pergunta.toLowerCase().includes(busca.toLowerCase()) ||
+    faq.resposta.toLowerCase().includes(busca.toLowerCase())
+  );
+
   return (
     <SidebarProvider>
       <div className="min-h-screen flex w-full bg-background">
@@ -47,6 +84,8 @@ export default function Ajuda() {
                   <Input 
                     placeholder="Buscar na central de ajuda..." 
                     className="pl-12 h-12 text-lg"
+                    value={busca}
+                    onChange={(e) => setBusca(e.target.value)}
                   />
                 </div>
               </div>
@@ -60,7 +99,10 @@ export default function Ajuda() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: index * 0.1 }}
                   >
-                    <Card className="hover:shadow-lg transition-shadow cursor-pointer h-full">
+                    <Card 
+                      className="hover:shadow-lg transition-shadow cursor-pointer h-full"
+                      onClick={() => handleCategoriaClick(cat)}
+                    >
                       <CardContent className="p-6 text-center">
                         <div className={`w-12 h-12 rounded-xl ${cat.cor} flex items-center justify-center mx-auto mb-4`}>
                           <cat.icon className="h-6 w-6 text-white" />
@@ -83,7 +125,7 @@ export default function Ajuda() {
                 </CardHeader>
                 <CardContent>
                   <Accordion type="single" collapsible className="w-full">
-                    {faqs.map((faq, index) => (
+                    {faqsFiltradas.map((faq, index) => (
                       <AccordionItem key={index} value={`item-${index}`}>
                         <AccordionTrigger className="text-left">
                           {faq.pergunta}
@@ -105,7 +147,10 @@ export default function Ajuda() {
                       <h3 className="text-xl font-semibold text-foreground mb-1">Ainda precisa de ajuda?</h3>
                       <p className="text-muted-foreground">Nossa equipe de suporte está disponível 24/7</p>
                     </div>
-                    <Button className="gradient-primary text-primary-foreground shadow-primary">
+                    <Button 
+                      className="gradient-primary text-primary-foreground shadow-primary"
+                      onClick={handleIniciarConversa}
+                    >
                       <MessageCircle className="h-4 w-4 mr-2" />
                       Iniciar Conversa
                     </Button>

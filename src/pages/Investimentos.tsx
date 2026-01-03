@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
@@ -5,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Plus, TrendingUp, TrendingDown, PieChart, BarChart3, Wallet } from "lucide-react";
 import { motion } from "framer-motion";
+import { NovoInvestimentoModal } from "@/components/modals/NovoInvestimentoModal";
+import { toast } from "@/hooks/use-toast";
 
 const investimentos = [
   { id: 1, nome: "Tesouro Selic 2029", tipo: "Renda Fixa", valor: 25000, rentabilidade: 12.5, variacao: 0.8 },
@@ -23,7 +26,15 @@ const categorias = [
 ];
 
 export default function Investimentos() {
+  const [novoInvestimentoOpen, setNovoInvestimentoOpen] = useState(false);
   const totalInvestido = investimentos.reduce((acc, inv) => acc + inv.valor, 0);
+
+  const handleVerDetalhes = (inv: typeof investimentos[0]) => {
+    toast({
+      title: inv.nome,
+      description: `Tipo: ${inv.tipo} | Rentabilidade: ${inv.rentabilidade}%`,
+    });
+  };
 
   return (
     <SidebarProvider>
@@ -39,7 +50,10 @@ export default function Investimentos() {
                   <h1 className="text-2xl font-display font-bold text-foreground">Investimentos</h1>
                   <p className="text-muted-foreground">Acompanhe sua carteira de investimentos</p>
                 </div>
-                <Button className="gradient-primary text-primary-foreground shadow-primary">
+                <Button 
+                  className="gradient-primary text-primary-foreground shadow-primary"
+                  onClick={() => setNovoInvestimentoOpen(true)}
+                >
                   <Plus className="h-4 w-4 mr-2" />
                   Novo Investimento
                 </Button>
@@ -104,7 +118,8 @@ export default function Investimentos() {
                           initial={{ opacity: 0, x: -20 }}
                           animate={{ opacity: 1, x: 0 }}
                           transition={{ delay: index * 0.05 }}
-                          className="flex items-center justify-between p-4 rounded-lg bg-muted/50 hover:bg-muted transition-colors"
+                          className="flex items-center justify-between p-4 rounded-lg bg-muted/50 hover:bg-muted transition-colors cursor-pointer"
+                          onClick={() => handleVerDetalhes(inv)}
                         >
                           <div>
                             <p className="font-medium text-foreground">{inv.nome}</p>
@@ -163,6 +178,8 @@ export default function Investimentos() {
           </main>
         </div>
       </div>
+
+      <NovoInvestimentoModal open={novoInvestimentoOpen} onOpenChange={setNovoInvestimentoOpen} />
     </SidebarProvider>
   );
 }

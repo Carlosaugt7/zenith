@@ -1,11 +1,14 @@
+import { useState } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, CreditCard, MoreVertical, Calendar, TrendingUp } from "lucide-react";
+import { Plus, CreditCard, Calendar, TrendingUp } from "lucide-react";
 import { motion } from "framer-motion";
 import { Progress } from "@/components/ui/progress";
+import { NovoCartaoModal } from "@/components/modals/NovoCartaoModal";
+import { toast } from "@/hooks/use-toast";
 
 const cartoes = [
   { id: 1, nome: "Nubank", numero: "**** 4532", limite: 15000, usado: 4500, vencimento: 10, cor: "from-purple-600 to-purple-400" },
@@ -14,6 +17,22 @@ const cartoes = [
 ];
 
 export default function Cartoes() {
+  const [novoCartaoOpen, setNovoCartaoOpen] = useState(false);
+
+  const handlePagarFatura = (cartao: typeof cartoes[0]) => {
+    toast({
+      title: "Pagar fatura",
+      description: `Pagamento da fatura do ${cartao.nome} - R$ ${cartao.usado.toLocaleString('pt-BR')}`,
+    });
+  };
+
+  const handleVerFatura = (cartao: typeof cartoes[0]) => {
+    toast({
+      title: "Fatura detalhada",
+      description: `Visualizando fatura do ${cartao.nome}`,
+    });
+  };
+
   return (
     <SidebarProvider>
       <div className="min-h-screen flex w-full bg-background">
@@ -28,7 +47,10 @@ export default function Cartoes() {
                   <h1 className="text-2xl font-display font-bold text-foreground">Cartões</h1>
                   <p className="text-muted-foreground">Gerencie seus cartões de crédito</p>
                 </div>
-                <Button className="gradient-primary text-primary-foreground shadow-primary">
+                <Button 
+                  className="gradient-primary text-primary-foreground shadow-primary"
+                  onClick={() => setNovoCartaoOpen(true)}
+                >
                   <Plus className="h-4 w-4 mr-2" />
                   Novo Cartão
                 </Button>
@@ -57,6 +79,23 @@ export default function Cartoes() {
                         <div>
                           <p className="text-white/60 text-xs">Vencimento</p>
                           <p className="font-medium">Dia {cartao.vencimento}</p>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button 
+                            size="sm" 
+                            variant="secondary" 
+                            className="bg-white/20 hover:bg-white/30 text-white border-0"
+                            onClick={() => handleVerFatura(cartao)}
+                          >
+                            Ver Fatura
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            className="bg-white text-purple-600 hover:bg-white/90"
+                            onClick={() => handlePagarFatura(cartao)}
+                          >
+                            Pagar
+                          </Button>
                         </div>
                       </div>
                     </div>
@@ -135,6 +174,8 @@ export default function Cartoes() {
           </main>
         </div>
       </div>
+
+      <NovoCartaoModal open={novoCartaoOpen} onOpenChange={setNovoCartaoOpen} />
     </SidebarProvider>
   );
 }
