@@ -1,0 +1,175 @@
+import { SidebarProvider } from "@/components/ui/sidebar";
+import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
+import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Plus, Users, UserPlus, Settings, Crown, Eye, Edit, Wallet } from "lucide-react";
+import { motion } from "framer-motion";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+
+const membros = [
+  { id: 1, nome: "João Silva", email: "joao@email.com", role: "admin", gastos: 4500 },
+  { id: 2, nome: "Maria Silva", email: "maria@email.com", role: "membro", gastos: 3200 },
+];
+
+export default function Familia() {
+  return (
+    <SidebarProvider>
+      <div className="min-h-screen flex w-full bg-background">
+        <DashboardSidebar />
+        <div className="flex-1 flex flex-col">
+          <DashboardHeader />
+          <main className="flex-1 p-6 overflow-auto">
+            <div className="max-w-7xl mx-auto space-y-6">
+              {/* Header */}
+              <div className="flex items-center justify-between">
+                <div>
+                  <h1 className="text-2xl font-display font-bold text-foreground">Gestão Familiar</h1>
+                  <p className="text-muted-foreground">Gerencie as finanças da sua família</p>
+                </div>
+                <Button className="gradient-primary text-primary-foreground shadow-primary">
+                  <UserPlus className="h-4 w-4 mr-2" />
+                  Convidar Membro
+                </Button>
+              </div>
+
+              {/* Resumo Familiar */}
+              <div className="grid gap-4 md:grid-cols-3">
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                        <Users className="h-6 w-6 text-primary" />
+                      </div>
+                      <div>
+                        <p className="text-sm text-muted-foreground">Membros</p>
+                        <p className="text-2xl font-bold text-foreground">2</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-xl bg-success/20 flex items-center justify-center">
+                        <Wallet className="h-6 w-6 text-success" />
+                      </div>
+                      <div>
+                        <p className="text-sm text-muted-foreground">Orçamento Familiar</p>
+                        <p className="text-2xl font-bold text-foreground">R$ 12.000</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-xl bg-accent/20 flex items-center justify-center">
+                        <Wallet className="h-6 w-6 text-accent" />
+                      </div>
+                      <div>
+                        <p className="text-sm text-muted-foreground">Gastos do Mês</p>
+                        <p className="text-2xl font-bold text-foreground">R$ 7.700</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Membros */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Membros da Família</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {membros.map((membro, index) => (
+                      <motion.div
+                        key={membro.id}
+                        initial={{ opacity: 0, x: -20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: index * 0.1 }}
+                        className="flex items-center justify-between p-4 rounded-lg bg-muted/50"
+                      >
+                        <div className="flex items-center gap-4">
+                          <Avatar className="h-12 w-12">
+                            <AvatarFallback className="bg-primary text-primary-foreground">
+                              {membro.nome.split(' ').map(n => n[0]).join('')}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <p className="font-medium text-foreground">{membro.nome}</p>
+                              {membro.role === 'admin' && (
+                                <Badge variant="secondary" className="gap-1">
+                                  <Crown className="h-3 w-3" />
+                                  Admin
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="text-sm text-muted-foreground">{membro.email}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-4">
+                          <div className="text-right">
+                            <p className="text-sm text-muted-foreground">Gastos do mês</p>
+                            <p className="font-semibold text-foreground">
+                              R$ {membro.gastos.toLocaleString('pt-BR')}
+                            </p>
+                          </div>
+                          <div className="flex gap-1">
+                            <Button size="icon" variant="ghost">
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                            <Button size="icon" variant="ghost">
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button size="icon" variant="ghost">
+                              <Settings className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      </motion.div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Contas Compartilhadas */}
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <CardTitle>Contas Compartilhadas</CardTitle>
+                  <Button variant="outline" size="sm">
+                    <Plus className="h-4 w-4 mr-2" />
+                    Adicionar
+                  </Button>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div className="p-4 rounded-lg border bg-card">
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="font-medium">Conta Conjunta - Itaú</span>
+                        <Badge>Ativa</Badge>
+                      </div>
+                      <p className="text-2xl font-bold text-foreground mb-1">R$ 15.430,00</p>
+                      <p className="text-sm text-muted-foreground">Todos os membros têm acesso</p>
+                    </div>
+                    <div className="p-4 rounded-lg border bg-card">
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="font-medium">Poupança Família</span>
+                        <Badge>Ativa</Badge>
+                      </div>
+                      <p className="text-2xl font-bold text-foreground mb-1">R$ 8.200,00</p>
+                      <p className="text-sm text-muted-foreground">Somente visualização para membros</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </main>
+        </div>
+      </div>
+    </SidebarProvider>
+  );
+}
