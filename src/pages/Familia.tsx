@@ -12,11 +12,32 @@ import { ConvidarMembroModal } from "@/components/modals/ConvidarMembroModal";
 import { NovaContaModal } from "@/components/modals/NovaContaModal";
 import { toast } from "@/hooks/use-toast";
 
-const membros: any[] = [];
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 
 export default function Familia() {
   const [convidarOpen, setConvidarOpen] = useState(false);
   const [novaContaOpen, setNovaContaOpen] = useState(false);
+
+  const { data: membros = [] } = useQuery({
+    queryKey: ['family-members'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('family_members')
+        .select('*');
+
+      if (error) throw error;
+
+      return data.map(m => ({
+        id: m.id,
+        nome: m.email.split('@')[0], // Nome provisório baseado no email
+        email: m.email,
+        role: m.role,
+        gastos: 0, // Placeholder
+        status: m.status
+      }));
+    }
+  });
 
   const handleVerMembro = (membro: typeof membros[0]) => {
     toast({
@@ -128,12 +149,15 @@ export default function Familia() {
                           </Avatar>
                           <div>
                             <div className="flex items-center gap-2">
-                              <p className="font-medium text-foreground">{membro.nome}</p>
+                              <p className="font-medium text-foreground capitalize">{membro.nome}</p>
                               {membro.role === 'admin' && (
                                 <Badge variant="secondary" className="gap-1">
                                   <Crown className="h-3 w-3" />
                                   Admin
                                 </Badge>
+                              )}
+                              {membro.status === 'pending' && (
+                                <Badge variant="outline" className="text-muted-foreground">Pendente</Badge>
                               )}
                             </div>
                             <p className="text-sm text-muted-foreground">{membro.email}</p>

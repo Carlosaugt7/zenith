@@ -24,19 +24,52 @@ interface ConvidarMembroModalProps {
   onOpenChange: (open: boolean) => void;
 }
 
+import { supabase } from "@/integrations/supabase/client";
+
 export function ConvidarMembroModal({ open, onOpenChange }: ConvidarMembroModalProps) {
   const [email, setEmail] = useState("");
   const [permissao, setPermissao] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    toast({
-      title: "Convite enviado!",
-      description: `Um convite foi enviado para ${email}.`,
-    });
-    setEmail("");
-    setPermissao("");
-    onOpenChange(false);
+    setLoading(true);
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+
+      if (!user) {
+        throw new Error("Você precisa estar logado para convidar.");
+      }
+
+      // Adicionar à tabela de membros/convites
+      const { error } = await supabase
+        .from('family_members')
+        .insert({
+          email,
+          role: permissao,
+          invited_by: user.id,
+          status: 'pending'
+        });
+
+      if (error) throw error;
+
+      toast({
+        title: "Convite registrado!",
+        description: `O acesso para ${email} foi liberado. Peça para ele(a) criar uma conta com este e-mail.`,
+      });
+      setEmail("");
+      setPermissao("");
+      onOpenChange(false);
+    } catch (error: any) {
+      toast({
+        title: "Erro ao convidar",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
