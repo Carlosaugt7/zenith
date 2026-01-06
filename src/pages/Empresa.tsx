@@ -11,9 +11,9 @@ import { toast } from "@/hooks/use-toast";
 
 const modulos = [
   { icon: FileText, titulo: "Notas Fiscais", desc: "Emitir e gerenciar NF-e", cor: "bg-blue-500" },
-  { icon: Receipt, titulo: "Contas a Pagar", desc: "12 pendentes", cor: "bg-red-500" },
-  { icon: DollarSign, titulo: "Contas a Receber", desc: "8 pendentes", cor: "bg-green-500" },
-  { icon: Package, titulo: "Estoque", desc: "324 produtos", cor: "bg-purple-500" },
+  { icon: Receipt, titulo: "Contas a Pagar", desc: "0 pendentes", cor: "bg-red-500" },
+  { icon: DollarSign, titulo: "Contas a Receber", desc: "0 pendentes", cor: "bg-green-500" },
+  { icon: Package, titulo: "Estoque", desc: "0 produtos", cor: "bg-purple-500" },
 ];
 
 export default function Empresa() {
@@ -40,7 +40,7 @@ export default function Empresa() {
                   <h1 className="text-2xl font-display font-bold text-foreground">Gestão Empresarial</h1>
                   <p className="text-muted-foreground">Controle financeiro completo para sua empresa</p>
                 </div>
-                <Button 
+                <Button
                   className="gradient-primary text-primary-foreground shadow-primary"
                   onClick={() => setNovaEmpresaOpen(true)}
                 >
@@ -59,7 +59,7 @@ export default function Empresa() {
                       </div>
                       <div>
                         <p className="text-sm text-muted-foreground">Receita Mensal</p>
-                        <p className="text-xl font-bold text-foreground">R$ 85.000</p>
+                        <p className="text-xl font-bold text-foreground">R$ 0,00</p>
                       </div>
                     </div>
                   </CardContent>
@@ -72,7 +72,7 @@ export default function Empresa() {
                       </div>
                       <div>
                         <p className="text-sm text-muted-foreground">Despesas</p>
-                        <p className="text-xl font-bold text-foreground">R$ 52.000</p>
+                        <p className="text-xl font-bold text-foreground">R$ 0,00</p>
                       </div>
                     </div>
                   </CardContent>
@@ -85,7 +85,7 @@ export default function Empresa() {
                       </div>
                       <div>
                         <p className="text-sm text-muted-foreground">Lucro Líquido</p>
-                        <p className="text-xl font-bold text-success">R$ 33.000</p>
+                        <p className="text-xl font-bold text-success">R$ 0,00</p>
                       </div>
                     </div>
                   </CardContent>
@@ -98,7 +98,7 @@ export default function Empresa() {
                       </div>
                       <div>
                         <p className="text-sm text-muted-foreground">A Receber</p>
-                        <p className="text-xl font-bold text-foreground">R$ 28.500</p>
+                        <p className="text-xl font-bold text-foreground">R$ 0,00</p>
                       </div>
                     </div>
                   </CardContent>
@@ -114,7 +114,7 @@ export default function Empresa() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: index * 0.1 }}
                   >
-                    <Card 
+                    <Card
                       className="hover:shadow-lg transition-shadow cursor-pointer"
                       onClick={() => handleModuloClick(modulo)}
                     >
@@ -138,18 +138,8 @@ export default function Empresa() {
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-4">
-                      {['Jan', 'Fev', 'Mar', 'Abr'].map((mes, i) => (
-                        <div key={mes} className="flex items-center justify-between">
-                          <span className="text-muted-foreground">{mes}/2026</span>
-                          <div className="flex-1 mx-4 h-3 bg-muted rounded-full overflow-hidden">
-                            <div 
-                              className="h-full bg-gradient-to-r from-primary to-success rounded-full"
-                              style={{ width: `${60 + i * 10}%` }}
-                            />
-                          </div>
-                          <span className="font-medium text-foreground">R$ {(30000 + i * 5000).toLocaleString('pt-BR')}</span>
-                        </div>
-                      ))}
+                      {/* Gráfico será implementado aqui */}
+                      <p className="text-center text-muted-foreground py-8">Nenhuma projeção disponível</p>
                     </div>
                   </CardContent>
                 </Card>
@@ -162,27 +152,27 @@ export default function Empresa() {
                     <div className="space-y-3">
                       <div className="flex justify-between py-2 border-b">
                         <span className="text-muted-foreground">Receita Bruta</span>
-                        <span className="font-medium text-foreground">R$ 85.000</span>
+                        <span className="font-medium text-foreground">R$ 0,00</span>
                       </div>
                       <div className="flex justify-between py-2 border-b">
                         <span className="text-muted-foreground">(-) Deduções</span>
-                        <span className="font-medium text-destructive">R$ 8.500</span>
+                        <span className="font-medium text-destructive">R$ 0,00</span>
                       </div>
                       <div className="flex justify-between py-2 border-b">
                         <span className="text-muted-foreground">Receita Líquida</span>
-                        <span className="font-medium text-foreground">R$ 76.500</span>
+                        <span className="font-medium text-foreground">R$ 0,00</span>
                       </div>
                       <div className="flex justify-between py-2 border-b">
                         <span className="text-muted-foreground">(-) Custos</span>
-                        <span className="font-medium text-destructive">R$ 32.000</span>
+                        <span className="font-medium text-destructive">R$ 0,00</span>
                       </div>
                       <div className="flex justify-between py-2 border-b">
                         <span className="text-muted-foreground">(-) Despesas</span>
-                        <span className="font-medium text-destructive">R$ 11.500</span>
+                        <span className="font-medium text-destructive">R$ 0,00</span>
                       </div>
                       <div className="flex justify-between py-2 font-bold">
                         <span className="text-foreground">Lucro Líquido</span>
-                        <span className="text-success">R$ 33.000</span>
+                        <span className="text-success">R$ 0,00</span>
                       </div>
                     </div>
                   </CardContent>

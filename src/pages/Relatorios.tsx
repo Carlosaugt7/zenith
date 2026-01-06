@@ -9,6 +9,8 @@ import { motion } from "framer-motion";
 import { FiltroModal } from "@/components/modals/FiltroModal";
 import { ExportarModal } from "@/components/modals/ExportarModal";
 import { toast } from "@/hooks/use-toast";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 
 const relatorios = [
   { id: 1, nome: "Demonstrativo de Resultados (DRE)", descricao: "Receitas, despesas e lucro do período", icon: BarChart3, cor: "bg-blue-500" },
@@ -23,6 +25,24 @@ export default function Relatorios() {
   const [filtroOpen, setFiltroOpen] = useState(false);
   const [exportarOpen, setExportarOpen] = useState(false);
   const [relatorioSelecionado, setRelatorioSelecionado] = useState<string>("");
+
+  const { data: summary } = useQuery({
+    queryKey: ['reports-summary'],
+    queryFn: async () => {
+      const startOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
+      const { data: transactions } = await supabase
+        .from('transactions')
+        .select('*')
+        .gte('date', startOfMonth);
+
+      const income = transactions?.filter(t => t.type === 'income').reduce((acc, t) => acc + Number(t.amount), 0) || 0;
+      const expense = transactions?.filter(t => t.type === 'expense').reduce((acc, t) => acc + Number(t.amount), 0) || 0;
+      const balance = income - expense;
+      const savingsRate = income > 0 ? Math.round(((income - expense) / income) * 100) : 0;
+
+      return { income, expense, balance, savingsRate };
+    }
+  });
 
   const handleExportar = (relatorio: typeof relatorios[0], formato: string) => {
     setRelatorioSelecionado(relatorio.nome);
@@ -70,19 +90,27 @@ export default function Relatorios() {
                   <div className="grid gap-4 md:grid-cols-4">
                     <div className="p-4 rounded-lg bg-success/10">
                       <p className="text-sm text-muted-foreground">Receitas</p>
-                      <p className="text-2xl font-bold text-success">R$ 15.200</p>
+                      <p className="text-2xl font-bold text-success">
+                        R$ {summary?.income?.toLocaleString('pt-BR') || '0,00'}
+                      </p>
                     </div>
                     <div className="p-4 rounded-lg bg-destructive/10">
                       <p className="text-sm text-muted-foreground">Despesas</p>
-                      <p className="text-2xl font-bold text-destructive">R$ 8.450</p>
+                      <p className="text-2xl font-bold text-destructive">
+                        R$ {summary?.expense?.toLocaleString('pt-BR') || '0,00'}
+                      </p>
                     </div>
                     <div className="p-4 rounded-lg bg-primary/10">
                       <p className="text-sm text-muted-foreground">Saldo</p>
-                      <p className="text-2xl font-bold text-primary">R$ 6.750</p>
+                      <p className="text-2xl font-bold text-primary">
+                        R$ {summary?.balance?.toLocaleString('pt-BR') || '0,00'}
+                      </p>
                     </div>
                     <div className="p-4 rounded-lg bg-accent/10">
                       <p className="text-sm text-muted-foreground">Economia</p>
-                      <p className="text-2xl font-bold text-accent">44%</p>
+                      <p className="text-2xl font-bold text-accent">
+                        {summary?.savingsRate || 0}%
+                      </p>
                     </div>
                   </div>
                 </CardContent>
@@ -107,18 +135,18 @@ export default function Relatorios() {
                             <h3 className="font-semibold text-foreground mb-1">{relatorio.nome}</h3>
                             <p className="text-sm text-muted-foreground mb-4">{relatorio.descricao}</p>
                             <div className="flex gap-2">
-                              <Button 
-                                size="sm" 
-                                variant="outline" 
+                              <Button
+                                size="sm"
+                                variant="outline"
                                 className="flex-1"
                                 onClick={() => handleExportar(relatorio, "pdf")}
                               >
                                 <Download className="h-4 w-4 mr-1" />
                                 PDF
                               </Button>
-                              <Button 
-                                size="sm" 
-                                variant="outline" 
+                              <Button
+                                size="sm"
+                                variant="outline"
                                 className="flex-1"
                                 onClick={() => handleExportar(relatorio, "excel")}
                               >
@@ -141,28 +169,10 @@ export default function Relatorios() {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
-                    {[
-                      { nome: "DRE - Dezembro 2025", data: "02/01/2026", formato: "PDF" },
-                      { nome: "Fluxo de Caixa - Q4 2025", data: "01/01/2026", formato: "Excel" },
-                      { nome: "Análise por Categoria - 2025", data: "31/12/2025", formato: "PDF" },
-                    ].map((item, index) => (
-                      <div key={index} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-                        <div className="flex items-center gap-3">
-                          <FileText className="h-5 w-5 text-muted-foreground" />
-                          <div>
-                            <p className="font-medium text-foreground">{item.nome}</p>
-                            <p className="text-sm text-muted-foreground">{item.data}</p>
-                          </div>
-                        </div>
-                        <Button 
-                          size="sm" 
-                          variant="ghost"
-                          onClick={() => handleBaixarHistorico(item.nome)}
-                        >
-                          <Download className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    ))}
+                    {/* Histórico vazio ou dinâmico futuramente */}
+                    <div className="text-center py-4 text-muted-foreground">
+                      Nenhum relatório gerado recentemente.
+                    </div>
                   </div>
                 </CardContent>
               </Card>

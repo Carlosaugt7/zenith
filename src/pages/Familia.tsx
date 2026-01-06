@@ -12,10 +12,7 @@ import { ConvidarMembroModal } from "@/components/modals/ConvidarMembroModal";
 import { NovaContaModal } from "@/components/modals/NovaContaModal";
 import { toast } from "@/hooks/use-toast";
 
-const membros = [
-  { id: 1, nome: "João Silva", email: "joao@email.com", role: "admin", gastos: 4500 },
-  { id: 2, nome: "Maria Silva", email: "maria@email.com", role: "membro", gastos: 3200 },
-];
+const membros: any[] = [];
 
 export default function Familia() {
   const [convidarOpen, setConvidarOpen] = useState(false);
@@ -56,7 +53,7 @@ export default function Familia() {
                   <h1 className="text-2xl font-display font-bold text-foreground">Gestão Familiar</h1>
                   <p className="text-muted-foreground">Gerencie as finanças da sua família</p>
                 </div>
-                <Button 
+                <Button
                   className="gradient-primary text-primary-foreground shadow-primary"
                   onClick={() => setConvidarOpen(true)}
                 >
@@ -75,7 +72,7 @@ export default function Familia() {
                       </div>
                       <div>
                         <p className="text-sm text-muted-foreground">Membros</p>
-                        <p className="text-2xl font-bold text-foreground">2</p>
+                        <p className="text-2xl font-bold text-foreground">1</p>
                       </div>
                     </div>
                   </CardContent>
@@ -88,7 +85,7 @@ export default function Familia() {
                       </div>
                       <div>
                         <p className="text-sm text-muted-foreground">Orçamento Familiar</p>
-                        <p className="text-2xl font-bold text-foreground">R$ 12.000</p>
+                        <p className="text-2xl font-bold text-foreground">R$ 0,00</p>
                       </div>
                     </div>
                   </CardContent>
@@ -101,7 +98,7 @@ export default function Familia() {
                       </div>
                       <div>
                         <p className="text-sm text-muted-foreground">Gastos do Mês</p>
-                        <p className="text-2xl font-bold text-foreground">R$ 7.700</p>
+                        <p className="text-2xl font-bold text-foreground">R$ 0,00</p>
                       </div>
                     </div>
                   </CardContent>
@@ -115,7 +112,7 @@ export default function Familia() {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-4">
-                    {membros.map((membro, index) => (
+                    {membros.length > 0 ? membros.map((membro, index) => (
                       <motion.div
                         key={membro.id}
                         initial={{ opacity: 0, x: -20 }}
@@ -126,7 +123,7 @@ export default function Familia() {
                         <div className="flex items-center gap-4">
                           <Avatar className="h-12 w-12">
                             <AvatarFallback className="bg-primary text-primary-foreground">
-                              {membro.nome.split(' ').map(n => n[0]).join('')}
+                              {membro.nome.split(' ').map((n: string) => n[0]).join('')}
                             </AvatarFallback>
                           </Avatar>
                           <div>
@@ -150,22 +147,22 @@ export default function Familia() {
                             </p>
                           </div>
                           <div className="flex gap-1">
-                            <Button 
-                              size="icon" 
+                            <Button
+                              size="icon"
                               variant="ghost"
                               onClick={() => handleVerMembro(membro)}
                             >
                               <Eye className="h-4 w-4" />
                             </Button>
-                            <Button 
-                              size="icon" 
+                            <Button
+                              size="icon"
                               variant="ghost"
                               onClick={() => handleEditarMembro(membro)}
                             >
                               <Edit className="h-4 w-4" />
                             </Button>
-                            <Button 
-                              size="icon" 
+                            <Button
+                              size="icon"
                               variant="ghost"
                               onClick={() => handleConfigMembro(membro)}
                             >
@@ -174,7 +171,11 @@ export default function Familia() {
                           </div>
                         </div>
                       </motion.div>
-                    ))}
+                    )) : (
+                      <div className="text-center py-8 text-muted-foreground">
+                        Nenhum membro na família além de você.
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -183,8 +184,8 @@ export default function Familia() {
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between">
                   <CardTitle>Contas Compartilhadas</CardTitle>
-                  <Button 
-                    variant="outline" 
+                  <Button
+                    variant="outline"
                     size="sm"
                     onClick={() => setNovaContaOpen(true)}
                   >
@@ -196,19 +197,19 @@ export default function Familia() {
                   <div className="grid gap-4 md:grid-cols-2">
                     <div className="p-4 rounded-lg border bg-card">
                       <div className="flex items-center justify-between mb-3">
-                        <span className="font-medium">Conta Conjunta - Itaú</span>
-                        <Badge>Ativa</Badge>
+                        <span className="font-medium">Conta Conjunta</span>
+                        <Badge>Inativa</Badge>
                       </div>
-                      <p className="text-2xl font-bold text-foreground mb-1">R$ 15.430,00</p>
-                      <p className="text-sm text-muted-foreground">Todos os membros têm acesso</p>
+                      <p className="text-2xl font-bold text-foreground mb-1">R$ 0,00</p>
+                      <p className="text-sm text-muted-foreground">Nenhuma conta cadastrada</p>
                     </div>
                     <div className="p-4 rounded-lg border bg-card">
                       <div className="flex items-center justify-between mb-3">
                         <span className="font-medium">Poupança Família</span>
-                        <Badge>Ativa</Badge>
+                        <Badge>Inativa</Badge>
                       </div>
-                      <p className="text-2xl font-bold text-foreground mb-1">R$ 8.200,00</p>
-                      <p className="text-sm text-muted-foreground">Somente visualização para membros</p>
+                      <p className="text-2xl font-bold text-foreground mb-1">R$ 0,00</p>
+                      <p className="text-sm text-muted-foreground">Crie uma conta para a família</p>
                     </div>
                   </div>
                 </CardContent>
