@@ -3,6 +3,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Menu, X, Zap } from "lucide-react";
 
+import { useNavigate } from "react-router-dom";
+
 const navLinks = [
   { name: "Recursos", href: "#features" },
   { name: "Preços", href: "#pricing" },
@@ -11,6 +13,7 @@ const navLinks = [
 ];
 
 export const Navbar = () => {
+  const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -47,10 +50,10 @@ export const Navbar = () => {
 
           {/* Desktop CTA */}
           <div className="hidden lg:flex items-center gap-3">
-            <Button variant="ghost" size="sm">
+            <Button variant="ghost" size="sm" onClick={() => navigate("/auth")}>
               Entrar
             </Button>
-            <Button variant="default" size="sm">
+            <Button variant="default" size="sm" onClick={() => navigate("/auth")}>
               Começar Grátis
             </Button>
           </div>
@@ -91,10 +94,10 @@ export const Navbar = () => {
                 </a>
               ))}
               <div className="pt-4 space-y-2">
-                <Button variant="outline" className="w-full">
+                <Button variant="outline" className="w-full" onClick={() => navigate("/auth")}>
                   Entrar
                 </Button>
-                <Button variant="default" className="w-full">
+                <Button variant="default" className="w-full" onClick={() => navigate("/auth")}>
                   Começar Grátis
                 </Button>
               </div>

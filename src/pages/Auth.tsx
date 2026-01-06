@@ -1,0 +1,227 @@
+import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { supabase } from "@/integrations/supabase/client";
+import { useNavigate } from "react-router-dom";
+import { toast } from "@/hooks/use-toast";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
+
+export default function Auth() {
+    const navigate = useNavigate();
+    const [loading, setLoading] = useState(false);
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+    const [name, setName] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
+    const [showPassword, setShowPassword] = useState(false);
+
+    useEffect(() => {
+        // Check if user is already logged in
+        supabase.auth.getSession().then(({ data: { session } }) => {
+            if (session) {
+                navigate("/dashboard");
+            }
+        });
+    }, [navigate]);
+
+    const handleLogin = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setLoading(true);
+
+        try {
+            const { error } = await supabase.auth.signInWithPassword({
+                email,
+                password,
+            });
+
+            if (error) throw error;
+
+            navigate("/dashboard");
+        } catch (error: any) {
+            toast({
+                title: "Erro no login",
+                description: error.message,
+                variant: "destructive",
+            });
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleSignUp = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setLoading(true);
+
+        if (password !== confirmPassword) {
+            toast({
+                title: "Senhas não conferem",
+                description: "As senhas digitadas não são iguais.",
+                variant: "destructive",
+            });
+            setLoading(false);
+            return;
+        }
+
+        try {
+            const { error } = await supabase.auth.signUp({
+                email,
+                password,
+                options: {
+                    data: {
+                        full_name: name,
+                    },
+                },
+            });
+
+            if (error) throw error;
+
+            toast({
+                title: "Cadastro realizado!",
+                description: "Verifique seu email para confirmar o cadastro.",
+            });
+        } catch (error: any) {
+            toast({
+                title: "Erro no cadastro",
+                description: error.message,
+                variant: "destructive",
+            });
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    return (
+        <div className="min-h-screen flex items-center justify-center bg-background p-4">
+            <Card className="w-full max-w-md">
+                <CardHeader className="text-center">
+                    <CardTitle className="text-2xl font-display">Bem-vindo ao Zenith</CardTitle>
+                    <CardDescription>Gerencie suas finanças com inteligência</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Tabs defaultValue="login" className="w-full">
+                        <TabsList className="grid w-full grid-cols-2 mb-4">
+                            <TabsTrigger value="login">Entrar</TabsTrigger>
+                            <TabsTrigger value="register">Cadastrar</TabsTrigger>
+                        </TabsList>
+
+                        <TabsContent value="login">
+                            <form onSubmit={handleLogin} className="space-y-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="email-login">Email</Label>
+                                    <Input
+                                        id="email-login"
+                                        type="email"
+                                        placeholder="seu@email.com"
+                                        value={email}
+                                        onChange={(e) => setEmail(e.target.value)}
+                                        required
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="password-login">Senha</Label>
+                                    <div className="relative">
+                                        <Input
+                                            id="password-login"
+                                            type={showPassword ? "text" : "password"}
+                                            placeholder="••••••••"
+                                            value={password}
+                                            onChange={(e) => setPassword(e.target.value)}
+                                            required
+                                        />
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                                            onClick={() => setShowPassword(!showPassword)}
+                                        >
+                                            {showPassword ? <EyeOff className="h-4 w-4 text-muted-foreground" /> : <Eye className="h-4 w-4 text-muted-foreground" />}
+                                        </Button>
+                                    </div>
+                                </div>
+                                <Button type="submit" className="w-full gradient-primary" disabled={loading}>
+                                    {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Entrar"}
+                                </Button>
+                            </form>
+                        </TabsContent>
+
+                        <TabsContent value="register">
+                            <form onSubmit={handleSignUp} className="space-y-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="name-register">Nome Completo</Label>
+                                    <Input
+                                        id="name-register"
+                                        type="text"
+                                        placeholder="Seu nome"
+                                        value={name}
+                                        onChange={(e) => setName(e.target.value)}
+                                        required
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="email-register">Email</Label>
+                                    <Input
+                                        id="email-register"
+                                        type="email"
+                                        placeholder="seu@email.com"
+                                        value={email}
+                                        onChange={(e) => setEmail(e.target.value)}
+                                        required
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="password-register">Senha</Label>
+                                    <div className="relative">
+                                        <Input
+                                            id="password-register"
+                                            type={showPassword ? "text" : "password"}
+                                            placeholder="••••••••"
+                                            value={password}
+                                            onChange={(e) => setPassword(e.target.value)}
+                                            required
+                                            minLength={6}
+                                        />
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                                            onClick={() => setShowPassword(!showPassword)}
+                                        >
+                                            {showPassword ? <EyeOff className="h-4 w-4 text-muted-foreground" /> : <Eye className="h-4 w-4 text-muted-foreground" />}
+                                        </Button>
+                                    </div>
+                                    <p className="text-xs text-muted-foreground">Mínimo de 6 caracteres</p>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="confirm-password-register">Confirmar Senha</Label>
+                                    <div className="relative">
+                                        <Input
+                                            id="confirm-password-register"
+                                            type={showPassword ? "text" : "password"}
+                                            placeholder="••••••••"
+                                            value={confirmPassword}
+                                            onChange={(e) => setConfirmPassword(e.target.value)}
+                                            required
+                                        />
+                                    </div>
+                                </div>
+                                <Button type="submit" className="w-full gradient-primary" disabled={loading}>
+                                    {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Criar conta"}
+                                </Button>
+                            </form>
+                        </TabsContent>
+                    </Tabs>
+                </CardContent>
+                <CardFooter className="flex justify-center">
+                    <p className="text-sm text-muted-foreground text-center">
+                        Ao continuar, você concorda com nossos Termos de Serviço e Política de Privacidade.
+                    </p>
+                </CardFooter>
+            </Card>
+        </div>
+    );
+}

@@ -2,44 +2,10 @@ import { motion } from "framer-motion";
 import { Wallet, TrendingUp, TrendingDown, PiggyBank, ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 
-const balanceData = [
-  {
-    title: "Saldo Total",
-    value: "R$ 45.680,00",
-    change: "+12,5%",
-    trend: "up",
-    icon: Wallet,
-    gradient: "gradient-primary",
-    shadowClass: "shadow-primary",
-  },
-  {
-    title: "Receitas do Mês",
-    value: "R$ 12.450,00",
-    change: "+8,2%",
-    trend: "up",
-    icon: TrendingUp,
-    gradient: "gradient-success",
-    shadowClass: "hover:shadow-lg",
-  },
-  {
-    title: "Despesas do Mês",
-    value: "R$ 7.890,00",
-    change: "-3,4%",
-    trend: "down",
-    icon: TrendingDown,
-    gradient: "bg-destructive",
-    shadowClass: "hover:shadow-lg",
-  },
-  {
-    title: "Investimentos",
-    value: "R$ 28.340,00",
-    change: "+5,7%",
-    trend: "up",
-    icon: PiggyBank,
-    gradient: "gradient-gold",
-    shadowClass: "shadow-gold",
-  },
-];
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+
+// Remover dados estáticos balanceData
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -61,6 +27,76 @@ const itemVariants = {
 };
 
 export function BalanceCards() {
+  const { data: dashboardData } = useQuery({
+    queryKey: ['dashboard-balances'],
+    queryFn: async () => {
+      // Fetch accounts for Total Balance and Investments
+      const { data: accounts } = await supabase.from('accounts').select('*');
+
+      // Fetch transactions for Income/Expenses of current month
+      const startOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
+      const { data: transactions } = await supabase
+        .from('transactions')
+        .select('*')
+        .gte('date', startOfMonth);
+
+      const totalBalance = accounts?.reduce((acc, curr) => acc + Number(curr.balance), 0) || 0;
+      const investments = accounts?.filter(a => a.type === 'Investimentos' || a.type === 'Investment')
+        .reduce((acc, curr) => acc + Number(curr.balance), 0) || 0;
+
+      const monthlyIncome = transactions?.filter(t => t.type === 'income')
+        .reduce((acc, curr) => acc + Number(curr.amount), 0) || 0;
+
+      const monthlyExpenses = transactions?.filter(t => t.type === 'expense')
+        .reduce((acc, curr) => acc + Number(curr.amount), 0) || 0;
+
+      return {
+        totalBalance,
+        monthlyIncome,
+        monthlyExpenses,
+        investments
+      };
+    }
+  });
+
+  const balanceData = [
+    {
+      title: "Saldo Total",
+      value: (dashboardData?.totalBalance || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
+      change: "+0%", // Calcular variação necessitaria de dados históricos
+      trend: "up",
+      icon: Wallet,
+      gradient: "gradient-primary",
+      shadowClass: "shadow-primary",
+    },
+    {
+      title: "Receitas do Mês",
+      value: (dashboardData?.monthlyIncome || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
+      change: "+0%",
+      trend: "up",
+      icon: TrendingUp,
+      gradient: "gradient-success",
+      shadowClass: "hover:shadow-lg",
+    },
+    {
+      title: "Despesas do Mês",
+      value: (dashboardData?.monthlyExpenses || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
+      change: "0%",
+      trend: "down",
+      icon: TrendingDown,
+      gradient: "bg-destructive",
+      shadowClass: "hover:shadow-lg",
+    },
+    {
+      title: "Investimentos",
+      value: (dashboardData?.investments || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
+      change: "+0%",
+      trend: "up",
+      icon: PiggyBank,
+      gradient: "gradient-gold",
+      shadowClass: "shadow-gold",
+    },
+  ];
   return (
     <motion.div
       variants={containerVariants}
@@ -77,9 +113,8 @@ export function BalanceCards() {
                   <item.icon className="h-5 w-5 text-primary-foreground" />
                 </div>
                 <div
-                  className={`flex items-center gap-1 text-sm font-medium ${
-                    item.trend === "up" ? "text-success" : "text-destructive"
-                  }`}
+                  className={`flex items-center gap-1 text-sm font-medium ${item.trend === "up" ? "text-success" : "text-destructive"
+                    }`}
                 >
                   {item.trend === "up" ? (
                     <ArrowUpRight className="h-4 w-4" />

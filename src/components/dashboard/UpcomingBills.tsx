@@ -5,13 +5,10 @@ import { ArrowRight, AlertCircle, Clock, CheckCircle2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "@/hooks/use-toast";
 
-const bills = [
-  { id: 1, description: "Cartão Nubank", dueDate: "05/01/2026", amount: 1890.50, status: "pending", daysLeft: 3 },
-  { id: 2, description: "Internet Vivo", dueDate: "10/01/2026", amount: 149.90, status: "pending", daysLeft: 8 },
-  { id: 3, description: "Energia Enel", dueDate: "15/01/2026", amount: 287.00, status: "pending", daysLeft: 13 },
-  { id: 4, description: "Netflix", dueDate: "20/01/2026", amount: 55.90, status: "pending", daysLeft: 18 },
-  { id: 5, description: "Spotify", dueDate: "25/01/2026", amount: 21.90, status: "paid", daysLeft: 0 },
-];
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { parseISO, differenceInDays, format } from "date-fns";
+import { ptBR } from "date-fns/locale";
 
 const getStatusConfig = (status: string, daysLeft: number) => {
   if (status === "paid") return { icon: CheckCircle2, badge: "Pago", badgeClass: "bg-success/10 text-success border-success/20", iconClass: "text-success" };
@@ -22,7 +19,36 @@ const getStatusConfig = (status: string, daysLeft: number) => {
 export function UpcomingBills() {
   const navigate = useNavigate();
 
-  const handlePayBill = (bill: typeof bills[0]) => {
+  const { data: bills = [] } = useQuery({
+    queryKey: ['bills'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('bills')
+        .select('*')
+        .eq('status', 'pending')
+        .order('due_date', { ascending: true })
+        .limit(5);
+
+      if (error) throw error;
+
+      return data.map(bill => {
+        const dueDate = new Date(bill.due_date);
+        const today = new Date();
+        const daysLeft = differenceInDays(dueDate, today);
+
+        return {
+          id: bill.id,
+          description: bill.description,
+          dueDate: format(dueDate, "dd/MM/yyyy"),
+          amount: Number(bill.amount),
+          status: bill.status,
+          daysLeft: daysLeft
+        };
+      });
+    }
+  });
+
+  const handlePayBill = (bill: any) => {
     toast({ title: "Pagar conta", description: `Pagando ${bill.description} - R$ ${bill.amount.toLocaleString('pt-BR')}` });
   };
 

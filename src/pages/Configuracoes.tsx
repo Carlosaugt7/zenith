@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
@@ -22,11 +23,51 @@ export default function Configuracoes() {
   const [excluirContaOpen, setExcluirContaOpen] = useState(false);
   const [temaEscuro, setTemaEscuro] = useState(false);
 
-  const handleSalvarPerfil = () => {
-    toast({
-      title: "Perfil atualizado!",
-      description: "Suas informações foram salvas com sucesso.",
-    });
+  const [loading, setLoading] = useState(true);
+  const [nome, setNome] = useState("");
+  const [email, setEmail] = useState("");
+
+  useEffect(() => {
+    async function loadUserData() {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        setNome(user.user_metadata?.full_name || "");
+        setEmail(user.email || "");
+      }
+      setLoading(false);
+    }
+    loadUserData();
+  }, []);
+
+  const handleSalvarPerfil = async () => {
+    try {
+      const { error } = await supabase.auth.updateUser({
+        data: { full_name: nome }
+      });
+
+      if (error) throw error;
+
+      // Also update profiles table if we are using it
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        await supabase.from('profiles').upsert({
+          id: user.id,
+          email: email,
+          full_name: nome
+        });
+      }
+
+      toast({
+        title: "Perfil atualizado!",
+        description: "Suas informações foram salvas com sucesso.",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Erro ao atualizar",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
   };
 
   const handleToggleNotificacao = (id: string, checked: boolean) => {
@@ -80,11 +121,22 @@ export default function Configuracoes() {
                   <div className="grid gap-4 md:grid-cols-2">
                     <div className="space-y-2">
                       <Label htmlFor="nome">Nome completo</Label>
-                      <Input id="nome" defaultValue="João Silva" />
+                      <Input
+                        id="nome"
+                        value={nome}
+                        onChange={(e) => setNome(e.target.value)}
+                        placeholder="Seu nome"
+                      />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="email">E-mail</Label>
-                      <Input id="email" type="email" defaultValue="joao@email.com" />
+                      <Input
+                        id="email"
+                        type="email"
+                        value={email}
+                        disabled
+                        className="bg-muted"
+                      />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="telefone">Telefone</Label>
@@ -120,8 +172,8 @@ export default function Configuracoes() {
                         <p className="font-medium text-foreground">{item.label}</p>
                         <p className="text-sm text-muted-foreground">{item.desc}</p>
                       </div>
-                      <Switch 
-                        defaultChecked 
+                      <Switch
+                        defaultChecked
                         onCheckedChange={(checked) => handleToggleNotificacao(item.id, checked)}
                       />
                     </div>
@@ -180,7 +232,7 @@ export default function Configuracoes() {
                       <p className="font-medium text-foreground">Tema escuro</p>
                       <p className="text-sm text-muted-foreground">Alternar entre tema claro e escuro</p>
                     </div>
-                    <Switch 
+                    <Switch
                       checked={temaEscuro}
                       onCheckedChange={handleToggleTema}
                     />

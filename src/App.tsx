@@ -3,7 +3,9 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { ProtectedRoute } from "@/components/ProtectedRoute";
 import Index from "./pages/Index";
+import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
 import Contas from "./pages/Contas";
 import Transacoes from "./pages/Transacoes";
@@ -27,17 +29,20 @@ const App = () => (
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Index />} />
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/contas" element={<Contas />} />
-          <Route path="/transacoes" element={<Transacoes />} />
-          <Route path="/cartoes" element={<Cartoes />} />
-          <Route path="/investimentos" element={<Investimentos />} />
-          <Route path="/metas" element={<Metas />} />
-          <Route path="/relatorios" element={<Relatorios />} />
-          <Route path="/familia" element={<Familia />} />
-          <Route path="/empresa" element={<Empresa />} />
-          <Route path="/configuracoes" element={<Configuracoes />} />
-          <Route path="/ajuda" element={<Ajuda />} />
+          <Route path="/auth" element={<Auth />} />
+
+          <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+          <Route path="/contas" element={<ProtectedRoute><Contas /></ProtectedRoute>} />
+          <Route path="/transacoes" element={<ProtectedRoute><Transacoes /></ProtectedRoute>} />
+          <Route path="/cartoes" element={<ProtectedRoute><Cartoes /></ProtectedRoute>} />
+          <Route path="/investimentos" element={<ProtectedRoute><Investimentos /></ProtectedRoute>} />
+          <Route path="/metas" element={<ProtectedRoute><Metas /></ProtectedRoute>} />
+          <Route path="/relatorios" element={<ProtectedRoute><Relatorios /></ProtectedRoute>} />
+          <Route path="/familia" element={<ProtectedRoute><Familia /></ProtectedRoute>} />
+          <Route path="/empresa" element={<ProtectedRoute><Empresa /></ProtectedRoute>} />
+          <Route path="/configuracoes" element={<ProtectedRoute><Configuracoes /></ProtectedRoute>} />
+          <Route path="/ajuda" element={<ProtectedRoute><Ajuda /></ProtectedRoute>} />
+
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

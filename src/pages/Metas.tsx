@@ -11,29 +11,56 @@ import { NovaMetaModal } from "@/components/modals/NovaMetaModal";
 import { NovaTransacaoModal } from "@/components/modals/NovaTransacaoModal";
 import { toast } from "@/hooks/use-toast";
 
-const metas = [
-  { id: 1, nome: "Reserva de Emergência", icon: Target, valor: 30000, atual: 22500, prazo: "Dez 2026", cor: "bg-blue-500" },
-  { id: 2, nome: "Carro Novo", icon: Car, valor: 80000, atual: 35000, prazo: "Jun 2027", cor: "bg-green-500" },
-  { id: 3, nome: "Entrada Apartamento", icon: Home, valor: 150000, atual: 45000, prazo: "Dez 2028", cor: "bg-purple-500" },
-  { id: 4, nome: "Viagem Europa", icon: Plane, valor: 25000, atual: 12000, prazo: "Jul 2026", cor: "bg-orange-500" },
-  { id: 5, nome: "MBA", icon: GraduationCap, valor: 45000, atual: 15000, prazo: "Mar 2027", cor: "bg-pink-500" },
-  { id: 6, nome: "iPhone Novo", icon: Smartphone, valor: 8000, atual: 6500, prazo: "Mar 2026", cor: "bg-cyan-500" },
-];
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+
+const iconMap: Record<string, any> = {
+  'plane': Plane,
+  'car': Car,
+  'graduation': GraduationCap,
+  'home': Home,
+  'phone': Smartphone,
+  'target': Target,
+  'piggy': TrendingUp // Fallback or mapping
+};
 
 export default function Metas() {
   const [novaMetaOpen, setNovaMetaOpen] = useState(false);
   const [depositarOpen, setDepositarOpen] = useState(false);
-  const [metaSelecionada, setMetaSelecionada] = useState<typeof metas[0] | null>(null);
 
-  const totalMetas = metas.reduce((acc, m) => acc + m.valor, 0);
-  const totalAtual = metas.reduce((acc, m) => acc + m.atual, 0);
+  const { data: metas = [] } = useQuery({
+    queryKey: ['goals-page'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('goals')
+        .select('*')
+        .order('deadline', { ascending: true });
 
-  const handleDepositar = (meta: typeof metas[0]) => {
+      if (error) throw error;
+
+      return data.map(g => ({
+        id: g.id,
+        nome: g.name,
+        icon: iconMap[g.icon_key] || Target,
+        valor: Number(g.target_amount),
+        atual: Number(g.current_amount),
+        prazo: new Date(g.deadline).toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' }),
+        cor: g.color || "bg-blue-500"
+      }));
+    }
+  });
+
+  const [metaSelecionada, setMetaSelecionada] = useState<any>(null);
+
+  const totalMetas = metas.reduce((acc: number, m: any) => acc + m.valor, 0);
+  const totalAtual = metas.reduce((acc: number, m: any) => acc + m.atual, 0);
+
+  const handleDepositar = (meta: any) => {
     setMetaSelecionada(meta);
     setDepositarOpen(true);
   };
 
-  const handleVerDetalhes = (meta: typeof metas[0]) => {
+  const handleVerDetalhes = (meta: any) => {
     toast({
       title: meta.nome,
       description: `Progresso: R$ ${meta.atual.toLocaleString('pt-BR')} de R$ ${meta.valor.toLocaleString('pt-BR')} | Prazo: ${meta.prazo}`,
@@ -54,7 +81,7 @@ export default function Metas() {
                   <h1 className="text-2xl font-display font-bold text-foreground">Metas Financeiras</h1>
                   <p className="text-muted-foreground">Acompanhe seus objetivos e conquistas</p>
                 </div>
-                <Button 
+                <Button
                   className="gradient-primary text-primary-foreground shadow-primary"
                   onClick={() => setNovaMetaOpen(true)}
                 >
@@ -104,7 +131,7 @@ export default function Metas() {
                       <Card className="hover:shadow-lg transition-shadow h-full">
                         <CardContent className="p-6">
                           <div className="flex items-start justify-between mb-4">
-                            <div 
+                            <div
                               className={`w-12 h-12 rounded-xl ${meta.cor} flex items-center justify-center cursor-pointer`}
                               onClick={() => handleVerDetalhes(meta)}
                             >
@@ -129,9 +156,9 @@ export default function Metas() {
                               <span className={`text-sm font-medium ${progresso >= 80 ? 'text-success' : 'text-muted-foreground'}`}>
                                 {Math.round(progresso)}% concluído
                               </span>
-                              <Button 
-                                size="sm" 
-                                variant="outline" 
+                              <Button
+                                size="sm"
+                                variant="outline"
                                 className="gap-1"
                                 onClick={() => handleDepositar(meta)}
                               >
@@ -152,8 +179,8 @@ export default function Metas() {
       </div>
 
       <NovaMetaModal open={novaMetaOpen} onOpenChange={setNovaMetaOpen} />
-      <NovaTransacaoModal 
-        open={depositarOpen} 
+      <NovaTransacaoModal
+        open={depositarOpen}
         onOpenChange={setDepositarOpen}
         tipo="receita"
       />

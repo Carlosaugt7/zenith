@@ -8,14 +8,10 @@ import {
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, ResponsiveContainer } from "recharts";
 import { useState } from "react";
 
-const chartData = [
-  { month: "Jan", receitas: 8500, despesas: 6200 },
-  { month: "Fev", receitas: 9200, despesas: 5800 },
-  { month: "Mar", receitas: 10500, despesas: 7100 },
-  { month: "Abr", receitas: 9800, despesas: 6500 },
-  { month: "Mai", receitas: 11200, despesas: 7800 },
-  { month: "Jun", receitas: 12450, despesas: 7890 },
-];
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { startOfMonth, subMonths, format, parseISO } from "date-fns";
+import { ptBR } from "date-fns/locale";
 
 const chartConfig = {
   receitas: {
@@ -33,6 +29,57 @@ const periods = ["7D", "1M", "3M", "6M", "1A"];
 export function CashFlowChart() {
   const [activePeriod, setActivePeriod] = useState("6M");
 
+  const { data: chartData = [] } = useQuery({
+    queryKey: ['cash-flow', activePeriod],
+    queryFn: async () => {
+      const now = new Date();
+      let startDate = subMonths(now, 6); // Default 6M
+
+      if (activePeriod === "1A") startDate = subMonths(now, 12);
+      if (activePeriod === "3M") startDate = subMonths(now, 3);
+      if (activePeriod === "1M") startDate = subMonths(now, 1);
+
+      const { data: transactions } = await supabase
+        .from('transactions')
+        .select('date, amount, type')
+        .gte('date', startDate.toISOString())
+        .order('date', { ascending: true });
+
+      if (!transactions) return [];
+
+      const monthlyData: Record<string, { receitas: number, despesas: number }> = {};
+
+      // Initialize months
+      let currentMonth = startDate;
+      while (currentMonth <= now) {
+        const monthKey = format(currentMonth, 'MMM', { locale: ptBR });
+        monthlyData[monthKey] = { receitas: 0, despesas: 0 };
+        currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1);
+      }
+
+      transactions.forEach(t => {
+        // Safe date parsing that handles both ISO strings and potentially other formats
+        if (!t.date) return;
+        const date = new Date(t.date); // Supabase date is string YYYY-MM-DD
+        const monthKey = format(date, 'MMM', { locale: ptBR });
+
+        if (monthlyData[monthKey]) {
+          if (t.type === 'income') {
+            monthlyData[monthKey].receitas += Number(t.amount);
+          } else {
+            monthlyData[monthKey].despesas += Number(t.amount);
+          }
+        }
+      });
+
+      return Object.entries(monthlyData).map(([month, data]) => ({
+        month: month.charAt(0).toUpperCase() + month.slice(1),
+        receitas: data.receitas,
+        despesas: data.despesas
+      }));
+    }
+  });
+
   return (
     <Card className="shadow-soft">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -46,11 +93,10 @@ export function CashFlowChart() {
               key={period}
               variant="ghost"
               size="sm"
-              className={`h-7 px-3 text-xs ${
-                activePeriod === period
+              className={`h-7 px-3 text-xs ${activePeriod === period
                   ? "bg-background shadow-sm text-foreground"
                   : "text-muted-foreground hover:text-foreground"
-              }`}
+                }`}
               onClick={() => setActivePeriod(period)}
             >
               {period}

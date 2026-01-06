@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, Building2, Landmark, PiggyBank, TrendingUp, MoreVertical } from "lucide-react";
+import { Plus, Building2, Landmark, PiggyBank, TrendingUp, MoreVertical, Wallet } from "lucide-react";
 import { motion } from "framer-motion";
 import { NovaContaModal } from "@/components/modals/NovaContaModal";
 import { DetalhesContaModal } from "@/components/modals/DetalhesContaModal";
@@ -16,35 +18,56 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "@/hooks/use-toast";
 
-const contasIniciais = [
-  { id: 1, nome: "Nubank", tipo: "Conta Corrente", saldo: 12450.00, icon: Building2, cor: "bg-purple-500" },
-  { id: 2, nome: "Itaú", tipo: "Conta Corrente", saldo: 8320.50, icon: Landmark, cor: "bg-orange-500" },
-  { id: 3, nome: "Bradesco", tipo: "Poupança", saldo: 25000.00, icon: PiggyBank, cor: "bg-red-500" },
-  { id: 4, nome: "XP Investimentos", tipo: "Investimentos", saldo: 45780.00, icon: TrendingUp, cor: "bg-blue-500" },
-  { id: 5, nome: "Santander", tipo: "Conta Corrente", saldo: 3200.00, icon: Landmark, cor: "bg-red-600" },
-];
+const iconMap: Record<string, any> = {
+  'Building2': Building2,
+  'Landmark': Landmark,
+  'PiggyBank': PiggyBank,
+  'TrendingUp': TrendingUp,
+  'Wallet': Wallet
+};
 
 export default function Contas() {
-  const [contas] = useState(contasIniciais);
   const [novaContaOpen, setNovaContaOpen] = useState(false);
   const [detalhesOpen, setDetalhesOpen] = useState(false);
-  const [contaSelecionada, setContaSelecionada] = useState<typeof contasIniciais[0] | null>(null);
+
+  const { data: contas = [] } = useQuery({
+    queryKey: ['accounts'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('accounts')
+        .select('*')
+        .order('name');
+
+      if (error) throw error;
+
+      return data.map(account => ({
+        id: account.id,
+        nome: account.name,
+        tipo: account.type, // Make sure to handle mapping if DB types are different (Checking -> Conta Corrente)
+        saldo: Number(account.balance),
+        icon: iconMap[account.icon_key] || Landmark,
+        cor: account.color || 'bg-gray-500'
+      }));
+    },
+  });
+
+  const [contaSelecionada, setContaSelecionada] = useState<any>(null);
 
   const totalSaldo = contas.reduce((acc, conta) => acc + conta.saldo, 0);
 
-  const handleVerDetalhes = (conta: typeof contasIniciais[0]) => {
+  const handleVerDetalhes = (conta: any) => {
     setContaSelecionada(conta);
     setDetalhesOpen(true);
   };
 
-  const handleEditar = (conta: typeof contasIniciais[0]) => {
+  const handleEditar = (conta: any) => {
     toast({
       title: "Editar conta",
       description: `Editando ${conta.nome}`,
     });
   };
 
-  const handleExcluir = (conta: typeof contasIniciais[0]) => {
+  const handleExcluir = (conta: any) => {
     toast({
       title: "Conta excluída",
       description: `${conta.nome} foi removida`,
@@ -66,7 +89,7 @@ export default function Contas() {
                   <h1 className="text-2xl font-display font-bold text-foreground">Contas</h1>
                   <p className="text-muted-foreground">Gerencie suas contas bancárias e carteiras</p>
                 </div>
-                <Button 
+                <Button
                   className="gradient-primary text-primary-foreground shadow-primary"
                   onClick={() => setNovaContaOpen(true)}
                 >
@@ -119,7 +142,7 @@ export default function Contas() {
                               <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleEditar(conta); }}>
                                 Editar
                               </DropdownMenuItem>
-                              <DropdownMenuItem 
+                              <DropdownMenuItem
                                 className="text-destructive"
                                 onClick={(e) => { e.stopPropagation(); handleExcluir(conta); }}
                               >
@@ -144,8 +167,8 @@ export default function Contas() {
       </div>
 
       <NovaContaModal open={novaContaOpen} onOpenChange={setNovaContaOpen} />
-      <DetalhesContaModal 
-        open={detalhesOpen} 
+      <DetalhesContaModal
+        open={detalhesOpen}
         onOpenChange={setDetalhesOpen}
         conta={contaSelecionada ? { nome: contaSelecionada.nome, tipo: contaSelecionada.tipo, saldo: contaSelecionada.saldo } : undefined}
       />

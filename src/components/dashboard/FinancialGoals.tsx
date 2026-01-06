@@ -2,21 +2,49 @@ import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Plus, Plane, Car, GraduationCap, Home } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Plus, Plane, Car, GraduationCap, Home, Smartphone, PiggyBank } from "lucide-react";
+
 import { NovaMetaModal } from "@/components/modals/NovaMetaModal";
 import { toast } from "@/hooks/use-toast";
 
-const goals = [
-  { id: 1, name: "Viagem Europa", target: 15000, current: 9750, icon: Plane, iconBg: "bg-blue-100 text-blue-600", deadline: "Dez 2026" },
-  { id: 2, name: "Carro Novo", target: 80000, current: 32000, icon: Car, iconBg: "bg-purple-100 text-purple-600", deadline: "Jun 2027" },
-  { id: 3, name: "MBA", target: 45000, current: 18000, icon: GraduationCap, iconBg: "bg-amber-100 text-amber-600", deadline: "Jan 2027" },
-  { id: 4, name: "Entrada Apartamento", target: 120000, current: 45000, icon: Home, iconBg: "bg-rose-100 text-rose-600", deadline: "2028" },
-];
+// Icon mapping to convert string key to component
+const iconMap: Record<string, any> = {
+  'plane': Plane,
+  'car': Car,
+  'graduation': GraduationCap,
+  'home': Home,
+  'phone': Smartphone,
+  'piggy': PiggyBank
+};
 
 export function FinancialGoals() {
   const [novaMetaOpen, setNovaMetaOpen] = useState(false);
 
-  const handleGoalClick = (goal: typeof goals[0]) => {
+  const { data: goals = [] } = useQuery({
+    queryKey: ['goals'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('goals')
+        .select('*')
+        .order('deadline', { ascending: true });
+
+      if (error) throw error;
+
+      return data.map(g => ({
+        id: g.id,
+        name: g.name,
+        target: Number(g.target_amount),
+        current: Number(g.current_amount),
+        icon: iconMap[g.icon_key] || Home, // Default icon
+        iconBg: g.color || 'bg-gray-100 text-gray-600',
+        deadline: new Date(g.deadline).toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' })
+      }));
+    }
+  });
+
+  const handleGoalClick = (goal: any) => {
     toast({ title: goal.name, description: `Progresso: ${Math.round((goal.current / goal.target) * 100)}% • Prazo: ${goal.deadline}` });
   };
 

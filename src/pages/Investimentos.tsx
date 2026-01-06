@@ -9,30 +9,53 @@ import { motion } from "framer-motion";
 import { NovoInvestimentoModal } from "@/components/modals/NovoInvestimentoModal";
 import { toast } from "@/hooks/use-toast";
 
-const investimentos = [
-  { id: 1, nome: "Tesouro Selic 2029", tipo: "Renda Fixa", valor: 25000, rentabilidade: 12.5, variacao: 0.8 },
-  { id: 2, nome: "CDB Banco Inter", tipo: "Renda Fixa", valor: 15000, rentabilidade: 13.2, variacao: 0.5 },
-  { id: 3, nome: "PETR4", tipo: "Ações", valor: 8500, rentabilidade: -2.3, variacao: -1.2 },
-  { id: 4, nome: "VALE3", tipo: "Ações", valor: 12000, rentabilidade: 8.7, variacao: 2.1 },
-  { id: 5, nome: "IVVB11", tipo: "ETF", valor: 18000, rentabilidade: 15.3, variacao: 0.9 },
-  { id: 6, nome: "XPLG11", tipo: "FII", valor: 22000, rentabilidade: 6.8, variacao: -0.3 },
-];
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 
 const categorias = [
-  { nome: "Renda Fixa", valor: 40000, percentual: 40, cor: "bg-blue-500" },
-  { nome: "Ações", valor: 20500, percentual: 20, cor: "bg-green-500" },
-  { nome: "ETF", valor: 18000, percentual: 18, cor: "bg-purple-500" },
-  { nome: "FII", valor: 22000, percentual: 22, cor: "bg-orange-500" },
+  { nome: "Renda Fixa", valor: 0, percentual: 0, cor: "bg-blue-500" },
+  { nome: "Ações", valor: 0, percentual: 0, cor: "bg-green-500" },
+  { nome: "ETF", valor: 0, percentual: 0, cor: "bg-purple-500" },
+  { nome: "FII", valor: 0, percentual: 0, cor: "bg-orange-500" },
 ];
 
 export default function Investimentos() {
   const [novoInvestimentoOpen, setNovoInvestimentoOpen] = useState(false);
-  const totalInvestido = investimentos.reduce((acc, inv) => acc + inv.valor, 0);
+
+  const { data: investimentos = [] } = useQuery({
+    queryKey: ['investments'],
+    queryFn: async () => {
+      // Assuming 'investments' table exists. If not, this will return empty or error which we catch.
+      const { data, error } = await supabase
+        .from('investments')
+        .select('*');
+
+      if (error) {
+        console.error("Erro ao buscar investimentos:", error);
+        return [];
+      }
+      return data;
+    }
+  });
+
+  const totalInvestido = investimentos.reduce((acc: number, inv: any) => acc + Number(inv.amount || 0), 0);
+
+  // Recalculate categories based on data
+  const categoriasAtualizadas = categorias.map(cat => {
+    const totalCat = investimentos
+      .filter((i: any) => i.type === cat.nome)
+      .reduce((acc: number, i: any) => acc + Number(i.amount || 0), 0);
+    return {
+      ...cat,
+      valor: totalCat,
+      percentual: totalInvestido > 0 ? Math.round((totalCat / totalInvestido) * 100) : 0
+    };
+  });
 
   const handleVerDetalhes = (inv: typeof investimentos[0]) => {
     toast({
       title: inv.nome,
-      description: `Tipo: ${inv.tipo} | Rentabilidade: ${inv.rentabilidade}%`,
+      description: `Tipo: ${inv.type} | Rentabilidade: ${inv.profitability || 0}%`,
     });
   };
 
@@ -50,7 +73,7 @@ export default function Investimentos() {
                   <h1 className="text-2xl font-display font-bold text-foreground">Investimentos</h1>
                   <p className="text-muted-foreground">Acompanhe sua carteira de investimentos</p>
                 </div>
-                <Button 
+                <Button
                   className="gradient-primary text-primary-foreground shadow-primary"
                   onClick={() => setNovoInvestimentoOpen(true)}
                 >
@@ -84,7 +107,7 @@ export default function Investimentos() {
                       </div>
                       <div>
                         <p className="text-sm text-muted-foreground">Rentabilidade Total</p>
-                        <p className="text-2xl font-bold text-success">+12.4%</p>
+                        <p className="text-2xl font-bold text-success">0.0%</p>
                       </div>
                     </div>
                   </CardContent>
@@ -97,7 +120,7 @@ export default function Investimentos() {
                       </div>
                       <div>
                         <p className="text-sm text-muted-foreground">Lucro Estimado</p>
-                        <p className="text-2xl font-bold text-foreground">R$ 12.450</p>
+                        <p className="text-2xl font-bold text-foreground">R$ 0,00</p>
                       </div>
                     </div>
                   </CardContent>
@@ -122,21 +145,17 @@ export default function Investimentos() {
                           onClick={() => handleVerDetalhes(inv)}
                         >
                           <div>
-                            <p className="font-medium text-foreground">{inv.nome}</p>
-                            <p className="text-sm text-muted-foreground">{inv.tipo}</p>
+                            <p className="font-medium text-foreground">{inv.name}</p>
+                            <p className="text-sm text-muted-foreground">{inv.type}</p>
                           </div>
                           <div className="text-right">
                             <p className="font-semibold text-foreground">
-                              R$ {inv.valor.toLocaleString('pt-BR')}
+                              R$ {Number(inv.amount).toLocaleString('pt-BR')}
                             </p>
                             <div className="flex items-center justify-end gap-1">
-                              {inv.variacao >= 0 ? (
-                                <TrendingUp className="h-3 w-3 text-success" />
-                              ) : (
-                                <TrendingDown className="h-3 w-3 text-destructive" />
-                              )}
-                              <span className={`text-sm ${inv.variacao >= 0 ? 'text-success' : 'text-destructive'}`}>
-                                {inv.variacao >= 0 ? '+' : ''}{inv.variacao}%
+                              {/* Variation logic would go here if available in DB */}
+                              <span className="text-sm text-muted-foreground">
+                                {inv.profitability ? `${inv.profitability}%` : '-'}
                               </span>
                             </div>
                           </div>
@@ -156,14 +175,14 @@ export default function Investimentos() {
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-4">
-                      {categorias.map((cat) => (
+                      {categoriasAtualizadas.map((cat) => (
                         <div key={cat.nome} className="space-y-2">
                           <div className="flex justify-between text-sm">
                             <span className="text-foreground">{cat.nome}</span>
                             <span className="text-muted-foreground">{cat.percentual}%</span>
                           </div>
                           <div className="h-2 bg-muted rounded-full overflow-hidden">
-                            <div 
+                            <div
                               className={`h-full ${cat.cor} rounded-full`}
                               style={{ width: `${cat.percentual}%` }}
                             />

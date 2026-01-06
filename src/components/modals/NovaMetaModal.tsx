@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import {
   Dialog,
   DialogContent,
@@ -25,24 +27,63 @@ interface NovaMetaModalProps {
 }
 
 export function NovaMetaModal({ open, onOpenChange }: NovaMetaModalProps) {
+  const queryClient = useQueryClient();
   const [nome, setNome] = useState("");
   const [valorTotal, setValorTotal] = useState("");
   const [valorInicial, setValorInicial] = useState("");
   const [prazo, setPrazo] = useState("");
   const [icone, setIcone] = useState("");
 
+  const createGoal = useMutation({
+    mutationFn: async (newGoal: any) => {
+      const { error } = await supabase
+        .from('goals')
+        .insert(newGoal);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['goals'] });
+      toast({
+        title: "Meta criada!",
+        description: `Meta "${nome}" criada com sucesso.`,
+      });
+      setNome("");
+      setValorTotal("");
+      setValorInicial("");
+      setPrazo("");
+      setIcone("");
+      onOpenChange(false);
+    },
+    onError: (error) => {
+      toast({
+        title: "Erro",
+        description: `Erro ao criar meta: ${error.message}`,
+        variant: "destructive",
+      });
+    }
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    toast({
-      title: "Meta criada!",
-      description: `Meta "${nome}" de R$ ${valorTotal} criada com sucesso.`,
+
+    // Simple color mapping based on icon choice
+    const colorMap: Record<string, string> = {
+      'plane': 'bg-blue-100 text-blue-600',
+      'car': 'bg-purple-100 text-purple-600',
+      'home': 'bg-rose-100 text-rose-600',
+      'graduation': 'bg-amber-100 text-amber-600',
+      'phone': 'bg-gray-100 text-gray-600',
+      'piggy': 'bg-green-100 text-green-600'
+    };
+
+    createGoal.mutate({
+      name: nome,
+      target_amount: parseFloat(valorTotal),
+      current_amount: valorInicial ? parseFloat(valorInicial) : 0,
+      deadline: `${prazo}-01`, // YYYY-MM format to Date
+      icon_key: icone,
+      color: colorMap[icone] || 'bg-gray-100 text-gray-600'
     });
-    setNome("");
-    setValorTotal("");
-    setValorInicial("");
-    setPrazo("");
-    setIcone("");
-    onOpenChange(false);
   };
 
   return (

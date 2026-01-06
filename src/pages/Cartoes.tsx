@@ -10,14 +10,34 @@ import { Progress } from "@/components/ui/progress";
 import { NovoCartaoModal } from "@/components/modals/NovoCartaoModal";
 import { toast } from "@/hooks/use-toast";
 
-const cartoes = [
-  { id: 1, nome: "Nubank", numero: "**** 4532", limite: 15000, usado: 4500, vencimento: 10, cor: "from-purple-600 to-purple-400" },
-  { id: 2, nome: "Itaú Platinum", numero: "**** 8821", limite: 25000, usado: 8200, vencimento: 15, cor: "from-orange-600 to-orange-400" },
-  { id: 3, nome: "Santander Free", numero: "**** 3345", limite: 8000, usado: 1200, vencimento: 20, cor: "from-red-600 to-red-400" },
-];
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 
 export default function Cartoes() {
   const [novoCartaoOpen, setNovoCartaoOpen] = useState(false);
+
+  const { data: cartoes = [] } = useQuery({
+    queryKey: ['credit_cards'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('credit_cards')
+        .select('*');
+
+      if (error) {
+        console.error("Erro ao buscar cartões:", error);
+        return [];
+      }
+      return data.map(card => ({
+        id: card.id,
+        nome: card.name,
+        numero: card.number,
+        limite: Number(card.limit_amount),
+        usado: Number(card.used_amount),
+        vencimento: card.due_day,
+        cor: card.color || "from-gray-600 to-gray-400"
+      }));
+    }
+  });
 
   const handlePagarFatura = (cartao: typeof cartoes[0]) => {
     toast({
@@ -47,7 +67,7 @@ export default function Cartoes() {
                   <h1 className="text-2xl font-display font-bold text-foreground">Cartões</h1>
                   <p className="text-muted-foreground">Gerencie seus cartões de crédito</p>
                 </div>
-                <Button 
+                <Button
                   className="gradient-primary text-primary-foreground shadow-primary"
                   onClick={() => setNovoCartaoOpen(true)}
                 >
@@ -81,16 +101,16 @@ export default function Cartoes() {
                           <p className="font-medium">Dia {cartao.vencimento}</p>
                         </div>
                         <div className="flex gap-2">
-                          <Button 
-                            size="sm" 
-                            variant="secondary" 
+                          <Button
+                            size="sm"
+                            variant="secondary"
                             className="bg-white/20 hover:bg-white/30 text-white border-0"
                             onClick={() => handleVerFatura(cartao)}
                           >
                             Ver Fatura
                           </Button>
-                          <Button 
-                            size="sm" 
+                          <Button
+                            size="sm"
                             className="bg-white text-purple-600 hover:bg-white/90"
                             onClick={() => handlePagarFatura(cartao)}
                           >

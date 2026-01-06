@@ -5,19 +5,36 @@ import { ArrowRight, ShoppingCart, Coffee, Car, Smartphone, Briefcase, Home } fr
 import { useNavigate } from "react-router-dom";
 import { toast } from "@/hooks/use-toast";
 
-const transactions = [
-  { id: 1, description: "Supermercado Extra", category: "Alimentação", amount: -342.50, date: "Hoje, 14:32", icon: ShoppingCart, iconBg: "bg-orange-100 text-orange-600" },
-  { id: 2, description: "Salário - Empresa XYZ", category: "Receita", amount: 8500.00, date: "Ontem, 08:00", icon: Briefcase, iconBg: "bg-success/10 text-success" },
-  { id: 3, description: "Café Starbucks", category: "Lazer", amount: -28.90, date: "Ontem, 15:45", icon: Coffee, iconBg: "bg-amber-100 text-amber-600" },
-  { id: 4, description: "Uber - Trabalho", category: "Transporte", amount: -45.00, date: "22/12/2025", icon: Car, iconBg: "bg-blue-100 text-blue-600" },
-  { id: 5, description: "Recarga Celular", category: "Comunicação", amount: -50.00, date: "21/12/2025", icon: Smartphone, iconBg: "bg-purple-100 text-purple-600" },
-  { id: 6, description: "Aluguel", category: "Moradia", amount: -2500.00, date: "20/12/2025", icon: Home, iconBg: "bg-rose-100 text-rose-600" },
-];
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 
 export function RecentTransactions() {
   const navigate = useNavigate();
 
-  const handleTransactionClick = (transaction: typeof transactions[0]) => {
+  const { data: transactions = [] } = useQuery({
+    queryKey: ['recent-transactions'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('transactions')
+        .select('*')
+        .order('date', { ascending: false })
+        .limit(5);
+
+      if (error) throw error;
+
+      return data.map(t => ({
+        id: t.id,
+        description: t.description,
+        category: t.category,
+        amount: t.type === 'expense' ? -Number(t.amount) : Number(t.amount),
+        date: new Date(t.date).toLocaleDateString('pt-BR'),
+        icon: ShoppingCart, // Idealmente mapearia categoria para icone
+        iconBg: t.type === 'income' ? "bg-success/10 text-success" : "bg-orange-100 text-orange-600"
+      }));
+    }
+  });
+
+  const handleTransactionClick = (transaction: any) => {
     toast({
       title: transaction.description,
       description: `${transaction.category} • ${transaction.date}`,

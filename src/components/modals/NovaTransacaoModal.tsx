@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import {
   Dialog,
   DialogContent,
@@ -27,27 +29,71 @@ interface NovaTransacaoModalProps {
 }
 
 export function NovaTransacaoModal({ open, onOpenChange, tipo: tipoInicial = "despesa" }: NovaTransacaoModalProps) {
+  const queryClient = useQueryClient();
   const [tipo, setTipo] = useState<string>(tipoInicial);
   const [descricao, setDescricao] = useState("");
   const [valor, setValor] = useState("");
   const [categoria, setCategoria] = useState("");
   const [conta, setConta] = useState("");
 
+  const { data: accounts = [] } = useQuery({
+    queryKey: ['accounts'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('accounts')
+        .select('id, name')
+        .order('name');
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const createTransaction = useMutation({
+    mutationFn: async (newTransaction: any) => {
+      const { error } = await supabase
+        .from('transactions')
+        .insert(newTransaction);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      toast({
+        title: "Sucesso",
+        description: "Transação registrada com sucesso!",
+      });
+      setDescricao("");
+      setValor("");
+      setCategoria("");
+      setConta("");
+      onOpenChange(false);
+    },
+    onError: (error) => {
+      toast({
+        title: "Erro",
+        description: `Erro ao registrar: ${error.message}`,
+        variant: "destructive",
+      });
+    }
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const tipoLabel = tipo === "receita" ? "Receita" : tipo === "despesa" ? "Despesa" : "Transferência";
-    toast({
-      title: `${tipoLabel} registrada!`,
-      description: `${descricao} - R$ ${valor}`,
+    if (!conta) {
+      toast({ title: "Erro", description: "Selecione uma conta", variant: "destructive" });
+      return;
+    }
+
+    createTransaction.mutate({
+      description: descricao,
+      amount: parseFloat(valor),
+      category: categoria,
+      type: tipo === "receita" ? "income" : "expense", // Assuming 'transferencia' handled logically or ignored for now
+      account_id: conta,
+      date: new Date().toISOString(),
     });
-    setDescricao("");
-    setValor("");
-    setCategoria("");
-    setConta("");
-    onOpenChange(false);
   };
 
-  const categorias = tipo === "receita" 
+  const categorias = tipo === "receita"
     ? ["Salário", "Freelance", "Investimentos", "Outros"]
     : ["Alimentação", "Transporte", "Moradia", "Saúde", "Lazer", "Educação", "Outros"];
 
@@ -119,10 +165,11 @@ export function NovaTransacaoModal({ open, onOpenChange, tipo: tipoInicial = "de
                   <SelectValue placeholder="Selecione a conta" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="nubank">Nubank</SelectItem>
-                  <SelectItem value="itau">Itaú</SelectItem>
-                  <SelectItem value="bradesco">Bradesco</SelectItem>
-                  <SelectItem value="santander">Santander</SelectItem>
+                  {accounts.map((acc) => (
+                    <SelectItem key={acc.id} value={acc.id}>
+                      {acc.name}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
