@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import {
   Dialog,
   DialogContent,
@@ -24,21 +26,63 @@ interface NovaContaModalProps {
   onOpenChange: (open: boolean) => void;
 }
 
+const iconMap: Record<string, string> = {
+  'corrente': 'Building2',
+  'poupanca': 'PiggyBank',
+  'investimento': 'TrendingUp',
+  'carteira': 'Wallet',
+};
+
+const colorMap: Record<string, string> = {
+  'corrente': 'bg-blue-500',
+  'poupanca': 'bg-green-500',
+  'investimento': 'bg-purple-500',
+  'carteira': 'bg-amber-500',
+};
+
 export function NovaContaModal({ open, onOpenChange }: NovaContaModalProps) {
+  const queryClient = useQueryClient();
   const [nome, setNome] = useState("");
   const [tipo, setTipo] = useState("");
   const [saldoInicial, setSaldoInicial] = useState("");
 
+  const createAccount = useMutation({
+    mutationFn: async (newAccount: any) => {
+      const { error } = await supabase
+        .from('accounts')
+        .insert(newAccount);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      toast({
+        title: "Conta criada!",
+        description: `A conta "${nome}" foi adicionada com sucesso.`,
+      });
+      setNome("");
+      setTipo("");
+      setSaldoInicial("");
+      onOpenChange(false);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Erro ao criar conta",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    toast({
-      title: "Conta criada com sucesso!",
-      description: `A conta ${nome} foi adicionada.`,
+
+    createAccount.mutate({
+      name: nome,
+      type: tipo,
+      balance: saldoInicial ? parseFloat(saldoInicial) : 0,
+      icon_key: iconMap[tipo] || 'Landmark',
+      color: colorMap[tipo] || 'bg-gray-500',
     });
-    setNome("");
-    setTipo("");
-    setSaldoInicial("");
-    onOpenChange(false);
   };
 
   return (
@@ -92,7 +136,9 @@ export function NovaContaModal({ open, onOpenChange }: NovaContaModalProps) {
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
-            <Button type="submit" className="gradient-primary">Criar Conta</Button>
+            <Button type="submit" className="gradient-primary" disabled={createAccount.isPending}>
+              {createAccount.isPending ? "Criando..." : "Criar Conta"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

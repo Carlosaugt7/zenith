@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import {
   Dialog,
   DialogContent,
@@ -24,23 +26,57 @@ interface NovoCartaoModalProps {
   onOpenChange: (open: boolean) => void;
 }
 
+const colorMap: Record<string, string> = {
+  'visa': 'bg-blue-600',
+  'mastercard': 'bg-red-500',
+  'elo': 'bg-yellow-500',
+  'amex': 'bg-blue-400',
+};
+
 export function NovoCartaoModal({ open, onOpenChange }: NovoCartaoModalProps) {
+  const queryClient = useQueryClient();
   const [nome, setNome] = useState("");
   const [limite, setLimite] = useState("");
   const [vencimento, setVencimento] = useState("");
   const [bandeira, setBandeira] = useState("");
 
+  const createCard = useMutation({
+    mutationFn: async (newCard: any) => {
+      const { error } = await supabase
+        .from('credit_cards')
+        .insert(newCard);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['credit_cards'] });
+      toast({
+        title: "Cartão adicionado!",
+        description: `O cartão "${nome}" foi cadastrado com sucesso.`,
+      });
+      setNome("");
+      setLimite("");
+      setVencimento("");
+      setBandeira("");
+      onOpenChange(false);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Erro ao adicionar cartão",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    toast({
-      title: "Cartão adicionado!",
-      description: `O cartão ${nome} foi cadastrado.`,
+
+    createCard.mutate({
+      name: nome,
+      limit_amount: parseFloat(limite),
+      due_day: parseInt(vencimento),
+      color: colorMap[bandeira] || 'bg-gray-500',
     });
-    setNome("");
-    setLimite("");
-    setVencimento("");
-    setBandeira("");
-    onOpenChange(false);
   };
 
   return (
@@ -108,7 +144,9 @@ export function NovoCartaoModal({ open, onOpenChange }: NovoCartaoModalProps) {
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
-            <Button type="submit" className="gradient-primary">Adicionar</Button>
+            <Button type="submit" className="gradient-primary" disabled={createCard.isPending}>
+              {createCard.isPending ? "Adicionando..." : "Adicionar"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import {
   Dialog,
   DialogContent,
@@ -25,22 +27,49 @@ interface NovoInvestimentoModalProps {
 }
 
 export function NovoInvestimentoModal({ open, onOpenChange }: NovoInvestimentoModalProps) {
+  const queryClient = useQueryClient();
   const [nome, setNome] = useState("");
   const [tipo, setTipo] = useState("");
   const [valor, setValor] = useState("");
   const [corretora, setCorretora] = useState("");
 
+  const createInvestment = useMutation({
+    mutationFn: async (newInvestment: any) => {
+      const { error } = await supabase
+        .from('investments')
+        .insert(newInvestment);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['investments'] });
+      toast({
+        title: "Investimento registrado!",
+        description: `"${nome}" foi adicionado à sua carteira.`,
+      });
+      setNome("");
+      setTipo("");
+      setValor("");
+      setCorretora("");
+      onOpenChange(false);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Erro ao registrar",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    toast({
-      title: "Investimento registrado!",
-      description: `${nome} - R$ ${valor}`,
+
+    createInvestment.mutate({
+      name: nome,
+      type: tipo,
+      amount: parseFloat(valor),
+      profitability: 0, // Inicial
     });
-    setNome("");
-    setTipo("");
-    setValor("");
-    setCorretora("");
-    onOpenChange(false);
   };
 
   return (
@@ -112,7 +141,9 @@ export function NovoInvestimentoModal({ open, onOpenChange }: NovoInvestimentoMo
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
-            <Button type="submit" className="gradient-primary">Adicionar</Button>
+            <Button type="submit" className="gradient-primary" disabled={createInvestment.isPending}>
+              {createInvestment.isPending ? "Adicionando..." : "Adicionar"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>
