@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, Building2, Landmark, PiggyBank, TrendingUp, MoreVertical, Wallet } from "lucide-react";
+import { Plus, Building2, Landmark, PiggyBank, TrendingUp, MoreVertical, Wallet, Pencil, Trash } from "lucide-react";
 import { motion } from "framer-motion";
 import { NovaContaModal } from "@/components/modals/NovaContaModal";
 import { DetalhesContaModal } from "@/components/modals/DetalhesContaModal";
@@ -27,15 +27,29 @@ const iconMap: Record<string, any> = {
 };
 
 export default function Contas() {
+  const queryClient = useQueryClient();
   const [novaContaOpen, setNovaContaOpen] = useState(false);
   const [detalhesOpen, setDetalhesOpen] = useState(false);
 
   const { data: contas = [] } = useQuery({
     queryKey: ['accounts'],
     queryFn: async () => {
+      // Get current user family_id first to ensure we fetch shared accounts
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return [];
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('family_id')
+        .eq('id', user.id)
+        .single();
+
+      if (!profile?.family_id) return [];
+
       const { data, error } = await supabase
         .from('accounts')
         .select('*')
+        .eq('family_id', profile.family_id)
         .order('name');
 
       if (error) throw error;
@@ -43,7 +57,7 @@ export default function Contas() {
       return data.map(account => ({
         id: account.id,
         nome: account.name,
-        tipo: account.type, // Make sure to handle mapping if DB types are different (Checking -> Conta Corrente)
+        tipo: account.type,
         saldo: Number(account.balance),
         icon: iconMap[account.icon_key] || Landmark,
         cor: account.color || 'bg-gray-500'
@@ -51,9 +65,31 @@ export default function Contas() {
     },
   });
 
+  const deleteAccount = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('accounts').delete().eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      toast({ title: "Conta excluída", description: "A conta foi removida com sucesso." });
+    },
+    onError: (error: any) => {
+      toast({ title: "Erro", description: error.message, variant: "destructive" });
+    }
+  });
+
+  const [contaParaEditar, setContaParaEditar] = useState<any>(null);
   const [contaSelecionada, setContaSelecionada] = useState<any>(null);
 
   const totalSaldo = contas.reduce((acc, conta) => acc + conta.saldo, 0);
+
+  const formatCurrency = (value: number) => {
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL'
+    }).format(value);
+  };
 
   const handleVerDetalhes = (conta: any) => {
     setContaSelecionada(conta);
@@ -61,18 +97,14 @@ export default function Contas() {
   };
 
   const handleEditar = (conta: any) => {
-    toast({
-      title: "Editar conta",
-      description: `Editando ${conta.nome}`,
-    });
+    setContaParaEditar(conta);
+    setNovaContaOpen(true);
   };
 
   const handleExcluir = (conta: any) => {
-    toast({
-      title: "Conta excluída",
-      description: `${conta.nome} foi removida`,
-      variant: "destructive",
-    });
+    if (confirm(`Tem certeza que deseja excluir a conta ${conta.nome}? Todo o histórico será perdido.`)) {
+      deleteAccount.mutate(conta.id);
+    }
   };
 
   return (
@@ -91,7 +123,10 @@ export default function Contas() {
                 </div>
                 <Button
                   className="gradient-primary text-primary-foreground shadow-primary"
-                  onClick={() => setNovaContaOpen(true)}
+                  onClick={() => {
+                    setContaParaEditar(null);
+                    setNovaContaOpen(true);
+                  }}
                 >
                   <Plus className="h-4 w-4 mr-2" />
                   Nova Conta
@@ -103,7 +138,7 @@ export default function Contas() {
                 <CardContent className="p-6">
                   <p className="text-sm text-muted-foreground mb-1">Saldo Total</p>
                   <p className="text-3xl font-display font-bold text-foreground">
-                    R$ {totalSaldo.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                    {formatCurrency(totalSaldo)}
                   </p>
                 </CardContent>
               </Card>
@@ -126,12 +161,12 @@ export default function Contas() {
                             </div>
                             <div>
                               <h3 className="font-semibold text-foreground">{conta.nome}</h3>
-                              <p className="text-sm text-muted-foreground">{conta.tipo}</p>
+                              <p className="text-sm text-muted-foreground uppercase text-[10px] tracking-wider font-bold">{conta.tipo}</p>
                             </div>
                           </div>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                              <Button variant="ghost" size="icon">
+                              <Button variant="ghost" size="icon" className="h-8 w-8">
                                 <MoreVertical className="h-4 w-4" />
                               </Button>
                             </DropdownMenuTrigger>
@@ -140,12 +175,14 @@ export default function Contas() {
                                 Ver detalhes
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleEditar(conta); }}>
+                                <Pencil className="mr-2 h-4 w-4" />
                                 Editar
                               </DropdownMenuItem>
                               <DropdownMenuItem
-                                className="text-destructive"
+                                className="text-destructive focus:text-destructive"
                                 onClick={(e) => { e.stopPropagation(); handleExcluir(conta); }}
                               >
+                                <Trash className="mr-2 h-4 w-4" />
                                 Excluir
                               </DropdownMenuItem>
                             </DropdownMenuContent>
@@ -153,7 +190,7 @@ export default function Contas() {
                         </div>
                         <div className="mt-4">
                           <p className="text-2xl font-bold text-foreground">
-                            R$ {conta.saldo.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                            {formatCurrency(conta.saldo)}
                           </p>
                         </div>
                       </CardContent>
@@ -166,7 +203,14 @@ export default function Contas() {
         </div>
       </div>
 
-      <NovaContaModal open={novaContaOpen} onOpenChange={setNovaContaOpen} />
+      <NovaContaModal
+        open={novaContaOpen}
+        onOpenChange={(val) => {
+          setNovaContaOpen(val);
+          if (!val) setContaParaEditar(null);
+        }}
+        contaEditavel={contaParaEditar}
+      />
       <DetalhesContaModal
         open={detalhesOpen}
         onOpenChange={setDetalhesOpen}

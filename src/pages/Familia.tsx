@@ -20,22 +20,37 @@ export default function Familia() {
   const [convidarOpen, setConvidarOpen] = useState(false);
   const [novaContaOpen, setNovaContaOpen] = useState(false);
 
+  // Buscar todos os membros da mesma família (tabela profiles)
   const { data: membros = [] } = useQuery({
     queryKey: ['family-members'],
     queryFn: async () => {
+      // Primeiro, pegar o family_id do usuário logado
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return [];
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('family_id')
+        .eq('id', user.id)
+        .single();
+
+      if (!profile?.family_id) return [];
+
+      // Buscar todos os membros da mesma família
       const { data, error } = await supabase
-        .from('family_members')
-        .select('*');
+        .from('profiles')
+        .select('*')
+        .eq('family_id', profile.family_id);
 
       if (error) throw error;
 
       return data.map(m => ({
         id: m.id,
-        nome: m.email.split('@')[0],
+        nome: m.full_name || m.email.split('@')[0],
         email: m.email,
-        role: m.role,
+        role: m.role || 'membro',
         gastos: 0,
-        status: m.status
+        status: 'active'
       }));
     }
   });
@@ -107,7 +122,7 @@ export default function Familia() {
                       </div>
                       <div>
                         <p className="text-sm text-muted-foreground">Membros</p>
-                        <p className="text-2xl font-bold text-foreground">1</p>
+                        <p className="text-2xl font-bold text-foreground">{membros.length}</p>
                       </div>
                     </div>
                   </CardContent>

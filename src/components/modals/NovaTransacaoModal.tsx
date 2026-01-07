@@ -38,14 +38,18 @@ export function NovaTransacaoModal({ open, onOpenChange, tipo: tipoInicial = "de
   const [categoria, setCategoria] = useState("");
   const [conta, setConta] = useState("");
 
-  const { data: accounts = [] } = useQuery({
-    queryKey: ['accounts'],
+  const { data: accounts = [], isLoading: isLoadingAccounts } = useQuery({
+    queryKey: ['accounts-modal'],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('accounts')
         .select('id, name')
         .order('name');
-      if (error) throw error;
+
+      if (error) {
+        console.error("Erro ao buscar contas:", error);
+        throw error;
+      }
       return data;
     },
   });
@@ -168,11 +172,17 @@ export function NovaTransacaoModal({ open, onOpenChange, tipo: tipoInicial = "de
                   <SelectValue placeholder="Selecione a conta" />
                 </SelectTrigger>
                 <SelectContent>
-                  {accounts.map((acc) => (
-                    <SelectItem key={acc.id} value={acc.id}>
-                      {acc.name}
-                    </SelectItem>
-                  ))}
+                  {isLoadingAccounts ? (
+                    <SelectItem value="loading" disabled>Carregando contas...</SelectItem>
+                  ) : accounts.length === 0 ? (
+                    <SelectItem value="empty" disabled>Nenhuma conta encontrada</SelectItem>
+                  ) : (
+                    accounts.map((acc) => (
+                      <SelectItem key={acc.id} value={acc.id}>
+                        {acc.name}
+                      </SelectItem>
+                    ))
+                  )}
                 </SelectContent>
               </Select>
             </div>
