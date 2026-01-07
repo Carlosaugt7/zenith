@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useFamily } from "@/hooks/useFamily";
 import {
   Dialog,
   DialogContent,
@@ -30,6 +31,7 @@ interface NovaTransacaoModalProps {
 
 export function NovaTransacaoModal({ open, onOpenChange, tipo: tipoInicial = "despesa" }: NovaTransacaoModalProps) {
   const queryClient = useQueryClient();
+  const { familyId } = useFamily();
   const [tipo, setTipo] = useState<string>(tipoInicial);
   const [descricao, setDescricao] = useState("");
   const [valor, setValor] = useState("");
@@ -87,9 +89,10 @@ export function NovaTransacaoModal({ open, onOpenChange, tipo: tipoInicial = "de
       description: descricao,
       amount: parseFloat(valor),
       category: categoria,
-      type: tipo === "receita" ? "income" : "expense", // Assuming 'transferencia' handled logically or ignored for now
+      type: tipo === "receita" ? "income" : "expense",
       account_id: conta,
       date: new Date().toISOString(),
+      family_id: familyId,
     });
   };
 

@@ -4,14 +4,20 @@ import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, Target, Car, Home, Plane, GraduationCap, Smartphone, TrendingUp, PlusCircle } from "lucide-react";
+import { Plus, Target, Car, Home, Plane, GraduationCap, Smartphone, TrendingUp, PlusCircle, MoreVertical, Pencil, Trash } from "lucide-react";
 import { motion } from "framer-motion";
 import { Progress } from "@/components/ui/progress";
 import { NovaMetaModal } from "@/components/modals/NovaMetaModal";
 import { NovaTransacaoModal } from "@/components/modals/NovaTransacaoModal";
 import { toast } from "@/hooks/use-toast";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
 const iconMap: Record<string, any> = {
@@ -25,6 +31,7 @@ const iconMap: Record<string, any> = {
 };
 
 export default function Metas() {
+  const queryClient = useQueryClient();
   const [novaMetaOpen, setNovaMetaOpen] = useState(false);
   const [depositarOpen, setDepositarOpen] = useState(false);
 
@@ -50,6 +57,20 @@ export default function Metas() {
     }
   });
 
+  const deleteGoal = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('goals').delete().eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['goals-page'] });
+      toast({ title: "Meta excluída", description: "A meta foi removida com sucesso." });
+    },
+    onError: (error: any) => {
+      toast({ title: "Erro", description: `Erro ao excluir meta: ${error.message}`, variant: "destructive" });
+    }
+  });
+
   const [metaSelecionada, setMetaSelecionada] = useState<any>(null);
 
   const totalMetas = metas.reduce((acc: number, m: any) => acc + m.valor, 0);
@@ -65,6 +86,19 @@ export default function Metas() {
       title: meta.nome,
       description: `Progresso: R$ ${meta.atual.toLocaleString('pt-BR')} de R$ ${meta.valor.toLocaleString('pt-BR')} | Prazo: ${meta.prazo}`,
     });
+  };
+
+  const handleEditar = (meta: any) => {
+    toast({
+      title: "Editar Meta",
+      description: `Funcionalidade de edição para ${meta.nome} em breve!`,
+    });
+  };
+
+  const handleExcluir = (id: string) => {
+    if (confirm("Tem certeza que deseja excluir esta meta?")) {
+      deleteGoal.mutate(id);
+    }
   };
 
   return (
@@ -131,18 +165,44 @@ export default function Metas() {
                       <Card className="hover:shadow-lg transition-shadow h-full">
                         <CardContent className="p-6">
                           <div className="flex items-start justify-between mb-4">
-                            <div
-                              className={`w-12 h-12 rounded-xl ${meta.cor} flex items-center justify-center cursor-pointer`}
-                              onClick={() => handleVerDetalhes(meta)}
-                            >
-                              <meta.icon className="h-6 w-6 text-white" />
+                            <div className="flex items-center gap-3">
+                              <div
+                                className={`w-12 h-12 rounded-xl ${meta.cor} flex items-center justify-center cursor-pointer`}
+                                onClick={() => handleVerDetalhes(meta)}
+                              >
+                                <meta.icon className="h-6 w-6 text-white" />
+                              </div>
+                              <div>
+                                <h3 className="font-semibold text-foreground">{meta.nome}</h3>
+                                <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">
+                                  {meta.prazo}
+                                </span>
+                              </div>
                             </div>
-                            <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">
-                              {meta.prazo}
-                            </span>
+
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-8 w-8">
+                                  <MoreVertical className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => handleEditar(meta)}>
+                                  <Pencil className="mr-2 h-4 w-4" />
+                                  Editar
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  className="text-destructive focus:text-destructive"
+                                  onClick={() => handleExcluir(meta.id)}
+                                >
+                                  <Trash className="mr-2 h-4 w-4" />
+                                  Excluir
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </div>
-                          <h3 className="font-semibold text-foreground mb-2">{meta.nome}</h3>
-                          <div className="space-y-3">
+
+                          <div className="space-y-3 mt-4">
                             <div className="flex justify-between text-sm">
                               <span className="text-muted-foreground">
                                 R$ {meta.atual.toLocaleString('pt-BR')}

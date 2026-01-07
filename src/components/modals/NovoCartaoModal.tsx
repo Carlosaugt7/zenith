@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useFamily } from "@/hooks/useFamily";
 import {
   Dialog,
   DialogContent,
@@ -35,6 +36,7 @@ const colorMap: Record<string, string> = {
 
 export function NovoCartaoModal({ open, onOpenChange }: NovoCartaoModalProps) {
   const queryClient = useQueryClient();
+  const { familyId } = useFamily();
   const [nome, setNome] = useState("");
   const [limite, setLimite] = useState("");
   const [vencimento, setVencimento] = useState("");
@@ -76,6 +78,7 @@ export function NovoCartaoModal({ open, onOpenChange }: NovoCartaoModalProps) {
       limit_amount: parseFloat(limite),
       due_day: parseInt(vencimento),
       color: colorMap[bandeira] || 'bg-gray-500',
+      family_id: familyId,
     });
   };
 

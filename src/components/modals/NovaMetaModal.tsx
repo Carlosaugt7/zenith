@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useFamily } from "@/hooks/useFamily";
 import {
   Dialog,
   DialogContent,
@@ -28,6 +29,7 @@ interface NovaMetaModalProps {
 
 export function NovaMetaModal({ open, onOpenChange }: NovaMetaModalProps) {
   const queryClient = useQueryClient();
+  const { familyId } = useFamily();
   const [nome, setNome] = useState("");
   const [valorTotal, setValorTotal] = useState("");
   const [valorInicial, setValorInicial] = useState("");
@@ -80,9 +82,10 @@ export function NovaMetaModal({ open, onOpenChange }: NovaMetaModalProps) {
       name: nome,
       target_amount: parseFloat(valorTotal),
       current_amount: valorInicial ? parseFloat(valorInicial) : 0,
-      deadline: `${prazo}-01`, // YYYY-MM format to Date
+      deadline: `${prazo}-01`,
       icon_key: icone,
-      color: colorMap[icone] || 'bg-gray-100 text-gray-600'
+      color: colorMap[icone] || 'bg-gray-100 text-gray-600',
+      family_id: familyId,
     });
   };
 

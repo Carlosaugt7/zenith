@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useFamily } from "@/hooks/useFamily";
 import {
   Dialog,
   DialogContent,
@@ -42,6 +43,7 @@ const colorMap: Record<string, string> = {
 
 export function NovaContaModal({ open, onOpenChange }: NovaContaModalProps) {
   const queryClient = useQueryClient();
+  const { familyId } = useFamily();
   const [nome, setNome] = useState("");
   const [tipo, setTipo] = useState("");
   const [saldoInicial, setSaldoInicial] = useState("");
@@ -82,6 +84,7 @@ export function NovaContaModal({ open, onOpenChange }: NovaContaModalProps) {
       balance: saldoInicial ? parseFloat(saldoInicial) : 0,
       icon_key: iconMap[tipo] || 'Landmark',
       color: colorMap[tipo] || 'bg-gray-500',
+      family_id: familyId,
     });
   };
 

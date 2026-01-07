@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useFamily } from "@/hooks/useFamily";
 import {
   Dialog,
   DialogContent,
@@ -28,6 +29,7 @@ interface NovoInvestimentoModalProps {
 
 export function NovoInvestimentoModal({ open, onOpenChange }: NovoInvestimentoModalProps) {
   const queryClient = useQueryClient();
+  const { familyId } = useFamily();
   const [nome, setNome] = useState("");
   const [tipo, setTipo] = useState("");
   const [valor, setValor] = useState("");
@@ -68,7 +70,8 @@ export function NovoInvestimentoModal({ open, onOpenChange }: NovoInvestimentoMo
       name: nome,
       type: tipo,
       amount: parseFloat(valor),
-      profitability: 0, // Inicial
+      profitability: 0,
+      family_id: familyId,
     });
   };
 

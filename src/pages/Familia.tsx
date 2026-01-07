@@ -4,7 +4,7 @@ import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, Users, UserPlus, Settings, Crown, Eye, Edit, Wallet } from "lucide-react";
+import { Plus, Users, UserPlus, Settings, Crown, Eye, Trash2, Wallet } from "lucide-react";
 import { motion } from "framer-motion";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -12,10 +12,11 @@ import { ConvidarMembroModal } from "@/components/modals/ConvidarMembroModal";
 import { NovaContaModal } from "@/components/modals/NovaContaModal";
 import { toast } from "@/hooks/use-toast";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
 export default function Familia() {
+  const queryClient = useQueryClient();
   const [convidarOpen, setConvidarOpen] = useState(false);
   const [novaContaOpen, setNovaContaOpen] = useState(false);
 
@@ -30,12 +31,26 @@ export default function Familia() {
 
       return data.map(m => ({
         id: m.id,
-        nome: m.email.split('@')[0], // Nome provisório baseado no email
+        nome: m.email.split('@')[0],
         email: m.email,
         role: m.role,
-        gastos: 0, // Placeholder
+        gastos: 0,
         status: m.status
       }));
+    }
+  });
+
+  const deleteMember = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('family_members').delete().eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['family-members'] });
+      toast({ title: "Membro removido", description: "O membro foi removido da família." });
+    },
+    onError: (error: any) => {
+      toast({ title: "Erro", description: `Erro ao remover: ${error.message}`, variant: "destructive" });
     }
   });
 
@@ -46,11 +61,10 @@ export default function Familia() {
     });
   };
 
-  const handleEditarMembro = (membro: typeof membros[0]) => {
-    toast({
-      title: "Editar membro",
-      description: `Editando permissões de ${membro.nome}`,
-    });
+  const handleExcluirMembro = (membro: typeof membros[0]) => {
+    if (confirm(`Tem certeza que deseja remover ${membro.nome} da família?`)) {
+      deleteMember.mutate(membro.id);
+    }
   };
 
   const handleConfigMembro = (membro: typeof membros[0]) => {
@@ -79,7 +93,7 @@ export default function Familia() {
                   onClick={() => setConvidarOpen(true)}
                 >
                   <UserPlus className="h-4 w-4 mr-2" />
-                  Convidar Membro
+                  Adicionar Membro
                 </Button>
               </div>
 
@@ -181,9 +195,10 @@ export default function Familia() {
                             <Button
                               size="icon"
                               variant="ghost"
-                              onClick={() => handleEditarMembro(membro)}
+                              className="text-destructive hover:text-destructive"
+                              onClick={() => handleExcluirMembro(membro)}
                             >
-                              <Edit className="h-4 w-4" />
+                              <Trash2 className="h-4 w-4" />
                             </Button>
                             <Button
                               size="icon"

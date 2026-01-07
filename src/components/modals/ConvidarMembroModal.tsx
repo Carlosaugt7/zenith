@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { useFamily } from "@/hooks/useFamily";
 import { Check, Copy, UserPlus } from "lucide-react";
 
 interface ConvidarMembroModalProps {
@@ -29,6 +30,7 @@ interface ConvidarMembroModalProps {
 
 export function ConvidarMembroModal({ open, onOpenChange }: ConvidarMembroModalProps) {
   const queryClient = useQueryClient();
+  const { familyId } = useFamily();
   const [email, setEmail] = useState("");
   const [permissao, setPermissao] = useState("");
   const [loading, setLoading] = useState(false);
@@ -69,7 +71,8 @@ export function ConvidarMembroModal({ open, onOpenChange }: ConvidarMembroModalP
           email,
           role: permissao,
           invited_by: user.id,
-          status: 'pending'
+          status: 'pending',
+          family_id: familyId,
         });
 
       if (error) throw error;
@@ -102,9 +105,9 @@ export function ConvidarMembroModal({ open, onOpenChange }: ConvidarMembroModalP
         {!showSuccess ? (
           <>
             <DialogHeader>
-              <DialogTitle>Convidar Membro</DialogTitle>
+              <DialogTitle>Adicionar Membro</DialogTitle>
               <DialogDescription>
-                Libere o acesso para um novo membro da família.
+                Adicione um novo membro ao grupo familiar. Ele poderá ver e editar os mesmos dados financeiros.
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit}>
