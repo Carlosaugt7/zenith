@@ -30,25 +30,53 @@ export function BalanceCards() {
   const { data: dashboardData } = useQuery({
     queryKey: ['dashboard-balances'],
     queryFn: async () => {
-      // Fetch accounts for Total Balance and Investments
+      // 1. Fetch accounts for Total Balance and Investments
       const { data: accounts } = await supabase.from('accounts').select('*');
 
-      // Fetch transactions for Income/Expenses of current month
-      const startOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
+      // 2. Dates for filtering
+      const now = new Date();
+      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+      const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString();
+
+      // 3. Fetch transactions for Income/Expenses of current month
       const { data: transactions } = await supabase
         .from('transactions')
         .select('*')
-        .gte('date', startOfMonth);
+        .gte('date', startOfMonth)
+        .lte('date', endOfMonth);
 
+      // 4. Fetch card expenses for current month
+      // Note: We need to handle the potential case where card_expenses table doesn't exist yet gracefully if possible, 
+      // but since we created it in a previous step, we'll assume it exists.
+      let cardExpensesSum = 0;
+      try {
+        const { data: cardExpenses } = await supabase
+          .from('card_expenses')
+          .select('amount')
+          .gte('date', startOfMonth)
+          .lte('date', endOfMonth);
+
+        if (cardExpenses) {
+          cardExpensesSum = cardExpenses.reduce((acc, curr) => acc + Number(curr.amount), 0);
+        }
+      } catch (error) {
+        console.log("Card expenses table or data unavailable");
+      }
+
+      // 5. Calculate Metrics
       const totalBalance = accounts?.reduce((acc, curr) => acc + Number(curr.balance), 0) || 0;
+
       const investments = accounts?.filter(a => a.type === 'Investimentos' || a.type === 'Investment')
         .reduce((acc, curr) => acc + Number(curr.balance), 0) || 0;
 
       const monthlyIncome = transactions?.filter(t => t.type === 'income')
         .reduce((acc, curr) => acc + Number(curr.amount), 0) || 0;
 
-      const monthlyExpenses = transactions?.filter(t => t.type === 'expense')
+      // Monthly Expenses = Transactions (Expenses) + Credit Card Expenses
+      const transactionExpenses = transactions?.filter(t => t.type === 'expense')
         .reduce((acc, curr) => acc + Number(curr.amount), 0) || 0;
+
+      const monthlyExpenses = transactionExpenses + cardExpensesSum;
 
       return {
         totalBalance,
@@ -56,7 +84,9 @@ export function BalanceCards() {
         monthlyExpenses,
         investments
       };
-    }
+    },
+    staleTime: 0,
+    refetchOnWindowFocus: true
   });
 
   const balanceData = [
