@@ -1,4 +1,4 @@
-import { Bell, Search, Plus, ChevronDown } from "lucide-react";
+import { Bell, Search, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useEffect, useState } from "react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
 
@@ -20,6 +19,7 @@ export function DashboardHeader() {
   const navigate = useNavigate();
   const [userName, setUserName] = useState("Usuário");
   const [userEmail, setUserEmail] = useState("");
+  const [userRole, setUserRole] = useState("user");
   const [avatarUrl, setAvatarUrl] = useState("");
 
   useEffect(() => {
@@ -31,7 +31,16 @@ export function DashboardHeader() {
         setUserName(fullName);
         setUserEmail(user.email || "");
 
-        // Se houver avatar no futuro, setar aqui
+        // Fetch role from profiles
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .single();
+
+        if (profile) {
+          setUserRole(profile.role || "user");
+        }
       }
     };
     getUserData();
@@ -57,32 +66,21 @@ export function DashboardHeader() {
       </div>
 
       <div className="flex items-center gap-3">
-        {/* Quick Add Button */}
+        {/* Notifications */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="sm" className="gap-2 gradient-primary shadow-primary">
-              <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">Novo</span>
-              <ChevronDown className="h-3 w-3" />
+            <Button variant="ghost" size="icon" className="relative">
+              <Bell className="h-5 w-5 text-muted-foreground" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuItem>Nova Receita</DropdownMenuItem>
-            <DropdownMenuItem>Nova Despesa</DropdownMenuItem>
-            <DropdownMenuItem>Nova Transferência</DropdownMenuItem>
+          <DropdownMenuContent align="end" className="w-80">
+            <DropdownMenuLabel>Notificações</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>Nova Conta</DropdownMenuItem>
-            <DropdownMenuItem>Nova Meta</DropdownMenuItem>
+            <div className="p-4 text-center text-sm text-muted-foreground">
+              Nenhuma notificação nova
+            </div>
           </DropdownMenuContent>
         </DropdownMenu>
-
-        {/* Notifications */}
-        <Button variant="ghost" size="icon" className="relative">
-          <Bell className="h-5 w-5 text-muted-foreground" />
-          <Badge className="absolute -top-1 -right-1 h-5 w-5 p-0 flex items-center justify-center text-[10px] bg-destructive">
-            3
-          </Badge>
-        </Button>
 
         {/* User Menu */}
         <DropdownMenu>
@@ -112,6 +110,14 @@ export function DashboardHeader() {
             <DropdownMenuItem onClick={() => navigate("/configuracoes")}>Perfil</DropdownMenuItem>
             <DropdownMenuItem onClick={() => navigate("/configuracoes")}>Assinatura</DropdownMenuItem>
             <DropdownMenuItem onClick={() => navigate("/configuracoes")}>Preferências</DropdownMenuItem>
+            {userRole === 'admin' && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => navigate("/admin")}>
+                  Administração
+                </DropdownMenuItem>
+              </>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem className="text-destructive cursor-pointer" onClick={handleLogout}>Sair</DropdownMenuItem>
           </DropdownMenuContent>

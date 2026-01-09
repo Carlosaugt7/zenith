@@ -4,13 +4,19 @@ import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, Users, UserPlus, Settings, Crown, Eye, Trash2, Wallet } from "lucide-react";
+import { Plus, Users, UserPlus, Settings, Crown, Eye, Trash2, Wallet, MoreVertical, Pencil, Trash } from "lucide-react";
 import { motion } from "framer-motion";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { ConvidarMembroModal } from "@/components/modals/ConvidarMembroModal";
 import { NovaContaModal } from "@/components/modals/NovaContaModal";
 import { toast } from "@/hooks/use-toast";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,6 +25,7 @@ export default function Familia() {
   const queryClient = useQueryClient();
   const [convidarOpen, setConvidarOpen] = useState(false);
   const [novaContaOpen, setNovaContaOpen] = useState(false);
+  const [contaParaEditar, setContaParaEditar] = useState<any>(null);
 
   // Buscar todos os membros da mesma família (tabela profiles)
   const { data: membros = [] } = useQuery({
@@ -55,6 +62,19 @@ export default function Familia() {
     }
   });
 
+  // Buscar contas da família
+  const { data: accounts = [], isLoading: isLoadingAccounts } = useQuery({
+    queryKey: ['accounts'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('accounts')
+        .select('*')
+        .order('name');
+      if (error) throw error;
+      return data;
+    }
+  });
+
   const deleteMember = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase.from('family_members').delete().eq('id', id);
@@ -68,6 +88,36 @@ export default function Familia() {
       toast({ title: "Erro", description: `Erro ao remover: ${error.message}`, variant: "destructive" });
     }
   });
+
+  const deleteAccount = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('accounts').delete().eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      toast({ title: "Conta excluída", description: "A conta foi removida com sucesso." });
+    },
+    onError: (error: any) => {
+      toast({ title: "Erro", description: error.message, variant: "destructive" });
+    }
+  });
+
+  const handleExcluirConta = (conta: any) => {
+    if (confirm(`Tem certeza que deseja excluir a conta ${conta.name}? Todo o histórico será perdido.`)) {
+      deleteAccount.mutate(conta.id);
+    }
+  };
+
+  const handleEditarConta = (conta: any) => {
+    setContaParaEditar({
+      id: conta.id,
+      nome: conta.name,
+      tipo: conta.type,
+      saldo: Number(conta.balance)
+    });
+    setNovaContaOpen(true);
+  };
 
   const handleVerMembro = (membro: typeof membros[0]) => {
     toast({
@@ -105,7 +155,10 @@ export default function Familia() {
                 </div>
                 <Button
                   className="gradient-primary text-primary-foreground shadow-primary"
-                  onClick={() => setConvidarOpen(true)}
+                  onClick={() => {
+                    setContaParaEditar(null);
+                    setNovaContaOpen(true);
+                  }}
                 >
                   <UserPlus className="h-4 w-4 mr-2" />
                   Adicionar Membro
@@ -241,31 +294,63 @@ export default function Familia() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => setNovaContaOpen(true)}
+                    onClick={() => {
+                      setContaParaEditar(null);
+                      setNovaContaOpen(true);
+                    }}
                   >
                     <Plus className="h-4 w-4 mr-2" />
                     Adicionar
                   </Button>
                 </CardHeader>
                 <CardContent>
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <div className="p-4 rounded-lg border bg-card">
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="font-medium">Conta Conjunta</span>
-                        <Badge>Inativa</Badge>
-                      </div>
-                      <p className="text-2xl font-bold text-foreground mb-1">R$ 0,00</p>
-                      <p className="text-sm text-muted-foreground">Nenhuma conta cadastrada</p>
+                  {isLoadingAccounts ? (
+                    <div className="p-4 text-center text-muted-foreground">Carregando contas...</div>
+                  ) : accounts.length === 0 ? (
+                    <div className="p-8 text-center border rounded-lg border-dashed">
+                      <p className="text-muted-foreground">Nenhuma conta cadastrada</p>
+                      <Button variant="link" onClick={() => setNovaContaOpen(true)}>
+                        Criar primeira conta
+                      </Button>
                     </div>
-                    <div className="p-4 rounded-lg border bg-card">
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="font-medium">Poupança Família</span>
-                        <Badge>Inativa</Badge>
-                      </div>
-                      <p className="text-2xl font-bold text-foreground mb-1">R$ 0,00</p>
-                      <p className="text-sm text-muted-foreground">Crie uma conta para a família</p>
+                  ) : (
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {accounts.map((acc: any) => (
+                        <div key={acc.id} className="p-4 rounded-lg border bg-card relative group">
+                          <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-8 w-8">
+                                  <MoreVertical className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => handleEditarConta(acc)}>
+                                  <Pencil className="mr-2 h-4 w-4" />
+                                  Editar
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  className="text-destructive focus:text-destructive"
+                                  onClick={() => handleExcluirConta(acc)}
+                                >
+                                  <Trash className="mr-2 h-4 w-4" />
+                                  Excluir
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
+                          <div className="flex items-center justify-between mb-3">
+                            <span className="font-medium">{acc.name}</span>
+                            <Badge variant="secondary" className="capitalize">{acc.type}</Badge>
+                          </div>
+                          <p className={`text-2xl font-bold mb-1 ${acc.balance < 0 ? 'text-destructive' : 'text-foreground'}`}>
+                            {Number(acc.balance).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                          </p>
+                          <p className="text-sm text-muted-foreground">Saldo atual</p>
+                        </div>
+                      ))}
                     </div>
-                  </div>
+                  )}
                 </CardContent>
               </Card>
             </div>
@@ -274,7 +359,14 @@ export default function Familia() {
       </div>
 
       <ConvidarMembroModal open={convidarOpen} onOpenChange={setConvidarOpen} />
-      <NovaContaModal open={novaContaOpen} onOpenChange={setNovaContaOpen} />
+      <NovaContaModal
+        open={novaContaOpen}
+        onOpenChange={(val) => {
+          setNovaContaOpen(val);
+          if (!val) setContaParaEditar(null);
+        }}
+        contaEditavel={contaParaEditar}
+      />
     </SidebarProvider>
   );
 }

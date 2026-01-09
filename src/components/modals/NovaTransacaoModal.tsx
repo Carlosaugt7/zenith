@@ -37,6 +37,7 @@ export function NovaTransacaoModal({ open, onOpenChange, tipo: tipoInicial = "de
   const [valor, setValor] = useState("");
   const [categoria, setCategoria] = useState("");
   const [conta, setConta] = useState("");
+  const [contaDestino, setContaDestino] = useState("");
 
   const { data: accounts = [], isLoading: isLoadingAccounts } = useQuery({
     queryKey: ['accounts-modal'],
@@ -55,22 +56,76 @@ export function NovaTransacaoModal({ open, onOpenChange, tipo: tipoInicial = "de
   });
 
   const createTransaction = useMutation({
-    mutationFn: async (newTransaction: any) => {
-      const { error } = await supabase
+    mutationFn: async (payload: {
+      newTransaction: any;
+      isTransfer: boolean;
+      contaDestinoId?: string;
+    }) => {
+      const { newTransaction, isTransfer, contaDestinoId } = payload;
+
+      // 1. Inserir Transação
+      const { error: txError } = await supabase
         .from('transactions')
         .insert(newTransaction);
-      if (error) throw error;
+      if (txError) throw txError;
+
+      // 2. Atualizar Saldo da Conta de Origem
+      const { data: account, error: accError } = await supabase
+        .from('accounts')
+        .select('balance')
+        .eq('id', newTransaction.account_id)
+        .single();
+
+      if (accError) throw accError;
+
+      const currentBalance = Number(account.balance);
+      const amount = Number(newTransaction.amount);
+      let newBalanceOrigem = currentBalance;
+
+      if (newTransaction.type === 'income') {
+        newBalanceOrigem += amount;
+      } else {
+        // expense ou transfer (ambos subtraem da origem)
+        newBalanceOrigem -= amount;
+      }
+
+      const { error: updateError } = await supabase
+        .from('accounts')
+        .update({ balance: newBalanceOrigem })
+        .eq('id', newTransaction.account_id);
+
+      if (updateError) throw updateError;
+
+      // 3. Se for transferência, adicionar na conta destino
+      if (isTransfer && contaDestinoId) {
+        const { data: destAccount, error: destAccError } = await supabase
+          .from('accounts')
+          .select('balance')
+          .eq('id', contaDestinoId)
+          .single();
+
+        if (destAccError) throw destAccError;
+
+        const destBalance = Number(destAccount.balance) + amount;
+
+        const { error: destUpdateError } = await supabase
+          .from('accounts')
+          .update({ balance: destBalance })
+          .eq('id', contaDestinoId);
+
+        if (destUpdateError) throw destUpdateError;
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      queryClient.invalidateQueries({ queryKey: ['accounts-modal'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-balances'] });
       toast({
         title: "Sucesso",
-        description: "Transação registrada com sucesso!",
+        description: "Transação registrada e saldo atualizado!",
       });
-      setDescricao("");
-      setValor("");
-      setCategoria("");
-      setConta("");
+      resetForm();
       onOpenChange(false);
     },
     onError: (error) => {
@@ -82,21 +137,46 @@ export function NovaTransacaoModal({ open, onOpenChange, tipo: tipoInicial = "de
     }
   });
 
+  const resetForm = () => {
+    setDescricao("");
+    setValor("");
+    setCategoria("");
+    setConta("");
+    setContaDestino("");
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+
     if (!conta) {
       toast({ title: "Erro", description: "Selecione uma conta", variant: "destructive" });
       return;
     }
 
+    if (tipo === "transferencia" && !contaDestino) {
+      toast({ title: "Erro", description: "Selecione a conta de destino", variant: "destructive" });
+      return;
+    }
+
+    if (tipo === "transferencia" && conta === contaDestino) {
+      toast({ title: "Erro", description: "Conta de origem e destino não podem ser iguais", variant: "destructive" });
+      return;
+    }
+
+    const transactionType = tipo === "receita" ? "income" : "expense";
+
     createTransaction.mutate({
-      description: descricao,
-      amount: parseFloat(valor),
-      category: categoria,
-      type: tipo === "receita" ? "income" : "expense",
-      account_id: conta,
-      date: new Date().toISOString(),
-      family_id: familyId,
+      newTransaction: {
+        description: descricao,
+        amount: parseFloat(valor),
+        category: tipo === "transferencia" ? "Transferência" : categoria,
+        type: transactionType,
+        account_id: conta,
+        date: new Date().toISOString(),
+        family_id: familyId,
+      },
+      isTransfer: tipo === "transferencia",
+      contaDestinoId: contaDestino || undefined,
     });
   };
 
@@ -186,12 +266,31 @@ export function NovaTransacaoModal({ open, onOpenChange, tipo: tipoInicial = "de
                 </SelectContent>
               </Select>
             </div>
+            {tipo === "transferencia" && (
+              <div className="grid gap-2">
+                <Label htmlFor="contaDestino">Conta de destino</Label>
+                <Select value={contaDestino} onValueChange={setContaDestino}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecione a conta de destino" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {accounts.filter(acc => acc.id !== conta).map((acc) => (
+                      <SelectItem key={acc.id} value={acc.id}>
+                        {acc.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
-            <Button type="submit" className="gradient-primary">Salvar</Button>
+            <Button type="submit" className="gradient-primary" disabled={createTransaction.isPending}>
+              {createTransaction.isPending ? "Salvando..." : "Salvar"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

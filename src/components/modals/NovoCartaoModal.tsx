@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useFamily } from "@/hooks/useFamily";
@@ -25,6 +25,7 @@ import { toast } from "@/hooks/use-toast";
 interface NovoCartaoModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  cartaoEditavel?: any;
 }
 
 const colorMap: Record<string, string> = {
@@ -34,13 +35,28 @@ const colorMap: Record<string, string> = {
   'amex': 'bg-blue-400',
 };
 
-export function NovoCartaoModal({ open, onOpenChange }: NovoCartaoModalProps) {
+export function NovoCartaoModal({ open, onOpenChange, cartaoEditavel }: NovoCartaoModalProps) {
   const queryClient = useQueryClient();
   const { familyId } = useFamily();
   const [nome, setNome] = useState("");
   const [limite, setLimite] = useState("");
   const [vencimento, setVencimento] = useState("");
   const [bandeira, setBandeira] = useState("");
+
+  useEffect(() => {
+    if (cartaoEditavel) {
+      setNome(cartaoEditavel.nome);
+      setLimite(cartaoEditavel.limite.toString());
+      setVencimento(cartaoEditavel.vencimento.toString());
+      // Tentar inferir bandeira pela cor ou deixar em branco se não aplicável
+      setBandeira("");
+    } else {
+      setNome("");
+      setLimite("");
+      setVencimento("");
+      setBandeira("");
+    }
+  }, [cartaoEditavel, open]);
 
   const createCard = useMutation({
     mutationFn: async (newCard: any) => {
@@ -55,11 +71,7 @@ export function NovoCartaoModal({ open, onOpenChange }: NovoCartaoModalProps) {
         title: "Cartão adicionado!",
         description: `O cartão "${nome}" foi cadastrado com sucesso.`,
       });
-      setNome("");
-      setLimite("");
-      setVencimento("");
-      setBandeira("");
-      onOpenChange(false);
+      handleClose();
     },
     onError: (error: any) => {
       toast({
@@ -70,25 +82,66 @@ export function NovoCartaoModal({ open, onOpenChange }: NovoCartaoModalProps) {
     }
   });
 
+  const updateCard = useMutation({
+    mutationFn: async (updatedCard: any) => {
+      const { error } = await supabase
+        .from('credit_cards')
+        .update(updatedCard)
+        .eq('id', cartaoEditavel.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['credit_cards'] });
+      toast({
+        title: "Cartão atualizado!",
+        description: `O cartão "${nome}" foi atualizado com sucesso.`,
+      });
+      handleClose();
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Erro ao atualizar cartão",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  });
+
+  const handleClose = () => {
+    setNome("");
+    setLimite("");
+    setVencimento("");
+    setBandeira("");
+    onOpenChange(false);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    createCard.mutate({
+    const cardData = {
       name: nome,
       limit_amount: parseFloat(limite),
       due_day: parseInt(vencimento),
-      color: colorMap[bandeira] || 'bg-gray-500',
+      color: bandeira ? (colorMap[bandeira] || 'bg-gray-500') : (cartaoEditavel?.cor || 'bg-gray-500'),
       family_id: familyId,
-    });
+    };
+
+    if (cartaoEditavel) {
+      updateCard.mutate(cardData);
+    } else {
+      createCard.mutate(cardData);
+    }
   };
+
+  const isPending = createCard.isPending || updateCard.isPending;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Novo Cartão</DialogTitle>
+          <DialogTitle>{cartaoEditavel ? "Editar Cartão" : "Novo Cartão"}</DialogTitle>
           <DialogDescription>
-            Adicione um novo cartão de crédito.
+            {cartaoEditavel ? "Edite os detalhes do cartão." : "Adicione um novo cartão de crédito."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit}>
@@ -144,11 +197,11 @@ export function NovoCartaoModal({ open, onOpenChange }: NovoCartaoModalProps) {
             </div>
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" onClick={handleClose}>
               Cancelar
             </Button>
-            <Button type="submit" className="gradient-primary" disabled={createCard.isPending}>
-              {createCard.isPending ? "Adicionando..." : "Adicionar"}
+            <Button type="submit" className="gradient-primary" disabled={isPending}>
+              {isPending ? "Salvando..." : (cartaoEditavel ? "Salvar" : "Adicionar")}
             </Button>
           </DialogFooter>
         </form>

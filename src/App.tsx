@@ -16,6 +16,7 @@ import Relatorios from "./pages/Relatorios";
 import Familia from "./pages/Familia";
 import Empresa from "./pages/Empresa";
 import Configuracoes from "./pages/Configuracoes";
+import Admin from "./pages/Admin";
 import Ajuda from "./pages/Ajuda";
 import NotFound from "./pages/NotFound";
 
@@ -26,7 +27,7 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
-      <BrowserRouter>
+      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/auth" element={<Auth />} />
@@ -41,6 +42,7 @@ const App = () => (
           <Route path="/familia" element={<ProtectedRoute><Familia /></ProtectedRoute>} />
           <Route path="/empresa" element={<ProtectedRoute><Empresa /></ProtectedRoute>} />
           <Route path="/configuracoes" element={<ProtectedRoute><Configuracoes /></ProtectedRoute>} />
+          <Route path="/admin" element={<ProtectedRoute><Admin /></ProtectedRoute>} />
           <Route path="/ajuda" element={<ProtectedRoute><Ajuda /></ProtectedRoute>} />
 
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

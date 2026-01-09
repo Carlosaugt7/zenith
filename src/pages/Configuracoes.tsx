@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
 import { User, Bell, Shield, Palette, Download, Trash2 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { ConfiguracaoModal } from "@/components/modals/ConfiguracaoModal";
@@ -26,6 +27,7 @@ export default function Configuracoes() {
   const [loading, setLoading] = useState(true);
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
+  const [telefone, setTelefone] = useState("");
 
   useEffect(() => {
     async function loadUserData() {
@@ -33,6 +35,7 @@ export default function Configuracoes() {
       if (user) {
         setNome(user.user_metadata?.full_name || "");
         setEmail(user.email || "");
+        setTelefone(user.user_metadata?.phone || "");
       }
       setLoading(false);
     }
@@ -42,7 +45,10 @@ export default function Configuracoes() {
   const handleSalvarPerfil = async () => {
     try {
       const { error } = await supabase.auth.updateUser({
-        data: { full_name: nome }
+        data: {
+          full_name: nome,
+          phone: telefone
+        }
       });
 
       if (error) throw error;
@@ -140,19 +146,59 @@ export default function Configuracoes() {
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="telefone">Telefone</Label>
-                      <Input id="telefone" defaultValue="(11) 99999-9999" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="cpf">CPF</Label>
-                      <Input id="cpf" defaultValue="***.***.***-00" disabled />
+                      <Input
+                        id="telefone"
+                        value={telefone}
+                        onChange={(e) => setTelefone(e.target.value)}
+                        placeholder="(00) 00000-0000"
+                      />
                     </div>
                   </div>
                   <Button onClick={handleSalvarPerfil}>Salvar Alterações</Button>
                 </CardContent>
               </Card>
 
+              {/* Assinatura */}
+              <Card id="assinatura">
+                <CardHeader>
+                  <div className="flex items-center gap-2">
+                    <Shield className="h-5 w-5 text-primary" />
+                    <CardTitle>Assinatura</CardTitle>
+                  </div>
+                  <CardDescription>Gerencie seu plano e cobrança</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex items-center justify-between p-4 border rounded-lg bg-card/50">
+                    <div>
+                      <p className="font-medium">Plano Atual</p>
+                      <p className="text-2xl font-bold text-primary">Grátis</p>
+                    </div>
+                    <Badge variant="secondary" className="text-green-600 bg-green-100">Ativo</Badge>
+                  </div>
+                  <div className="grid gap-2">
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <span className="w-2 h-2 rounded-full bg-green-500" />
+                      Acesso a todos os recursos básicos
+                    </div>
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <span className="w-2 h-2 rounded-full bg-green-500" />
+                      Convite para até 3 membros
+                    </div>
+                  </div>
+                  <Button variant="outline" className="w-full sm:w-auto" onClick={() => toast({ title: "Em breve", description: "O sistema de assinaturas estará disponível em breve." })}>
+                    Gerenciar Plano
+                  </Button>
+                </CardContent>
+              </Card>
+
+              {/* Preferências Header */}
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">Preferências</h2>
+                <Separator className="mt-2" />
+              </div>
+
               {/* Notificações */}
-              <Card>
+              <Card id="notificacoes">
                 <CardHeader>
                   <div className="flex items-center gap-2">
                     <Bell className="h-5 w-5 text-primary" />
