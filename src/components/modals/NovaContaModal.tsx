@@ -63,13 +63,39 @@ export function NovaContaModal({ open, onOpenChange, contaEditavel }: NovaContaM
 
   const createAccount = useMutation({
     mutationFn: async (newAccount: any) => {
-      const { error } = await supabase
+      // 1. Criar a conta e retornar o ID
+      const { data: account, error } = await supabase
         .from('accounts')
-        .insert(newAccount);
+        .insert(newAccount)
+        .select()
+        .single();
+
       if (error) throw error;
+
+      // 2. Se houver saldo inicial > 0, criar transação de "Saldo Inicial"
+      if (newAccount.balance && newAccount.balance > 0) {
+        const { error: txError } = await supabase
+          .from('transactions')
+          .insert({
+            description: `Saldo Inicial - ${newAccount.name}`,
+            amount: newAccount.balance,
+            type: 'income',
+            category: 'Saldo Inicial',
+            account_id: account.id,
+            date: new Date().toISOString(),
+            family_id: newAccount.family_id,
+          });
+
+        if (txError) {
+          console.error("Erro ao criar transação de saldo inicial:", txError);
+          // Não lançar erro para não impedir a criação da conta, apenas logar
+        }
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] }); // Atualizar transações também
+      queryClient.invalidateQueries({ queryKey: ['dashboard-balances'] }); // Atualizar dashboard
       toast({
         title: "Conta criada!",
         description: `A conta "${nome}" foi adicionada com sucesso.`,
@@ -91,10 +117,40 @@ export function NovaContaModal({ open, onOpenChange, contaEditavel }: NovaContaM
         .from('accounts')
         .update(updatedAccount)
         .eq('id', contaEditavel.id);
+
       if (error) throw error;
+
+      // Verificar alteração de saldo para gerar transação de ajuste
+      const oldBalance = contaEditavel.saldo;
+      const newBalance = updatedAccount.balance;
+      const diff = newBalance - oldBalance;
+
+      // Se houve alteração significativa (> 0.01)
+      if (Math.abs(diff) > 0.01) {
+        const isIncome = diff > 0;
+        const amount = Math.abs(diff);
+
+        const { error: txError } = await supabase
+          .from('transactions')
+          .insert({
+            description: `Ajuste Manual - ${updatedAccount.name}`,
+            amount: amount,
+            type: isIncome ? 'income' : 'expense',
+            category: 'Ajuste de Saldo',
+            account_id: contaEditavel.id,
+            date: new Date().toISOString(),
+            family_id: updatedAccount.family_id,
+          });
+
+        if (txError) {
+          console.error("Erro ao criar transação de ajuste:", txError);
+        }
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-balances'] });
       toast({
         title: "Conta atualizada!",
         description: `A conta "${nome}" foi atualizada com sucesso.`,

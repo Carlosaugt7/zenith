@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Wallet, TrendingUp, TrendingDown, PiggyBank, ArrowUpRight, ArrowDownRight } from "lucide-react";
+import { Wallet, TrendingUp, TrendingDown, PiggyBank, ArrowUpRight, ArrowDownRight, CreditCard } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 
 import { useQuery } from "@tanstack/react-query";
@@ -82,6 +82,8 @@ export function BalanceCards() {
         totalBalance,
         monthlyIncome,
         monthlyExpenses,
+        transactionExpenses,
+        cardExpensesSum,
         investments
       };
     },
@@ -110,11 +112,20 @@ export function BalanceCards() {
     },
     {
       title: "Despesas do Mês",
-      value: (dashboardData?.monthlyExpenses || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
-      change: "0%",
+      value: (dashboardData?.transactionExpenses || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
+      change: "Débito/Transf.",
       trend: "down",
       icon: TrendingDown,
       gradient: "bg-destructive",
+      shadowClass: "hover:shadow-lg",
+    },
+    {
+      title: "Despesas de Cartão",
+      value: (dashboardData?.cardExpensesSum || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
+      change: "Crédito",
+      trend: "down",
+      icon: CreditCard,
+      gradient: "bg-purple-500",
       shadowClass: "hover:shadow-lg",
     },
     {
