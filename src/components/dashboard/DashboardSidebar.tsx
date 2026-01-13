@@ -83,11 +83,10 @@ export function DashboardSidebar() {
                 <SidebarMenuItem key={item.label}>
                   <SidebarMenuButton
                     asChild
-                    className={`w-full justify-start gap-3 px-3 py-2.5 rounded-lg transition-all ${
-                      currentPath === item.href
+                    className={`w-full justify-start gap-3 px-3 py-2.5 rounded-lg transition-all ${currentPath === item.href
                         ? "bg-primary text-primary-foreground shadow-primary"
                         : "hover:bg-muted text-foreground"
-                    }`}
+                      }`}
                   >
                     <a href={item.href}>
                       <item.icon className="h-5 w-5" />
@@ -130,23 +129,6 @@ export function DashboardSidebar() {
         </Collapsible>
       </SidebarContent>
 
-      <SidebarFooter className="p-2 border-t border-border">
-        <SidebarMenu>
-          {supportItems.map((item) => (
-            <SidebarMenuItem key={item.label}>
-              <SidebarMenuButton
-                asChild
-                className="w-full justify-start gap-3 px-3 py-2.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-all"
-              >
-                <a href={item.href}>
-                  <item.icon className="h-5 w-5" />
-                  <span className="font-medium">{item.label}</span>
-                </a>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
-        </SidebarMenu>
-      </SidebarFooter>
     </Sidebar>
   );
 }

@@ -26,6 +26,16 @@ const iconMap: Record<string, any> = {
   'Wallet': Wallet
 };
 
+// Cores suaves para contas
+const accountColors = [
+  { bg: "from-blue-50 to-indigo-50", border: "border-blue-200", icon: "text-blue-600", iconBg: "bg-blue-100" },
+  { bg: "from-emerald-50 to-teal-50", border: "border-emerald-200", icon: "text-emerald-600", iconBg: "bg-emerald-100" },
+  { bg: "from-purple-50 to-violet-50", border: "border-purple-200", icon: "text-purple-600", iconBg: "bg-purple-100" },
+  { bg: "from-amber-50 to-yellow-50", border: "border-amber-200", icon: "text-amber-600", iconBg: "bg-amber-100" },
+  { bg: "from-rose-50 to-pink-50", border: "border-rose-200", icon: "text-rose-600", iconBg: "bg-rose-100" },
+  { bg: "from-cyan-50 to-sky-50", border: "border-cyan-200", icon: "text-cyan-600", iconBg: "bg-cyan-100" },
+];
+
 export default function Contas() {
   const queryClient = useQueryClient();
   const [novaContaOpen, setNovaContaOpen] = useState(false);
@@ -60,7 +70,7 @@ export default function Contas() {
         tipo: account.type,
         saldo: Number(account.balance),
         icon: iconMap[account.icon_key] || Landmark,
-        cor: account.color || 'bg-gray-500'
+        // cor: account.color // Removido pois usaremos o esquema de cores novo
       }));
     },
   });
@@ -134,69 +144,83 @@ export default function Contas() {
               </div>
 
               {/* Saldo Total */}
-              <Card className="bg-gradient-to-r from-primary/10 to-accent/10 border-primary/20">
+              <Card className="bg-gradient-to-r from-emerald-50 to-teal-50 border-emerald-100 shadow-sm">
                 <CardContent className="p-6">
-                  <p className="text-sm text-muted-foreground mb-1">Saldo Total</p>
-                  <p className="text-3xl font-display font-bold text-foreground">
-                    {formatCurrency(totalSaldo)}
-                  </p>
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-xl bg-emerald-100 flex items-center justify-center">
+                      <Landmark className="h-6 w-6 text-emerald-600" />
+                    </div>
+                    <div>
+                      <p className="text-sm text-emerald-800 font-medium mb-1">Saldo Total em Contas</p>
+                      <p className="text-3xl font-display font-bold text-emerald-900">
+                        {formatCurrency(totalSaldo)}
+                      </p>
+                    </div>
+                  </div>
                 </CardContent>
               </Card>
 
               {/* Lista de Contas */}
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {contas.map((conta, index) => (
-                  <motion.div
-                    key={conta.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.1 }}
-                  >
-                    <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => handleVerDetalhes(conta)}>
-                      <CardContent className="p-6">
-                        <div className="flex items-start justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className={`w-12 h-12 rounded-xl ${conta.cor} flex items-center justify-center`}>
-                              <conta.icon className="h-6 w-6 text-white" />
+                {contas.map((conta, index) => {
+                  const colorScheme = accountColors[index % accountColors.length];
+                  return (
+                    <motion.div
+                      key={conta.id}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: index * 0.1 }}
+                    >
+                      <Card
+                        className={`border bg-gradient-to-br ${colorScheme.bg} ${colorScheme.border} relative group shadow-sm hover:shadow-lg transition-all duration-300 hover:-translate-y-1 cursor-pointer`}
+                        onClick={() => handleVerDetalhes(conta)}
+                      >
+                        <CardContent className="p-6">
+                          <div className="flex items-start justify-between">
+                            <div className="flex items-center gap-3">
+                              <div className={`w-12 h-12 rounded-xl ${colorScheme.iconBg} flex items-center justify-center`}>
+                                <conta.icon className={`h-6 w-6 ${colorScheme.icon}`} />
+                              </div>
+                              <div>
+                                <h3 className="font-semibold text-foreground">{conta.nome}</h3>
+                                <p className="text-sm text-muted-foreground uppercase text-[10px] tracking-wider font-bold opacity-75">{conta.tipo}</p>
+                              </div>
                             </div>
-                            <div>
-                              <h3 className="font-semibold text-foreground">{conta.nome}</h3>
-                              <p className="text-sm text-muted-foreground uppercase text-[10px] tracking-wider font-bold">{conta.tipo}</p>
-                            </div>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-white/50">
+                                  <MoreVertical className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleVerDetalhes(conta); }}>
+                                  Ver detalhes
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleEditar(conta); }}>
+                                  <Pencil className="mr-2 h-4 w-4" />
+                                  Editar
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  className="text-destructive focus:text-destructive"
+                                  onClick={(e) => { e.stopPropagation(); handleExcluir(conta); }}
+                                >
+                                  <Trash className="mr-2 h-4 w-4" />
+                                  Excluir
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </div>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                              <Button variant="ghost" size="icon" className="h-8 w-8">
-                                <MoreVertical className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleVerDetalhes(conta); }}>
-                                Ver detalhes
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleEditar(conta); }}>
-                                <Pencil className="mr-2 h-4 w-4" />
-                                Editar
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                className="text-destructive focus:text-destructive"
-                                onClick={(e) => { e.stopPropagation(); handleExcluir(conta); }}
-                              >
-                                <Trash className="mr-2 h-4 w-4" />
-                                Excluir
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                        <div className="mt-4">
-                          <p className="text-2xl font-bold text-foreground">
-                            {formatCurrency(conta.saldo)}
-                          </p>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </motion.div>
-                ))}
+                          <div className="mt-6">
+                            <p className="text-xs text-muted-foreground font-medium mb-1 opacity-80">Saldo atual</p>
+                            <p className={`text-2xl font-bold ${conta.saldo < 0 ? 'text-destructive' : 'text-foreground'}`}>
+                              {formatCurrency(conta.saldo)}
+                            </p>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </motion.div>
+                  );
+                })}
               </div>
             </div>
           </main>

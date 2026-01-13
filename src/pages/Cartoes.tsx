@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Plus, CreditCard, Calendar, TrendingUp, Trash2, Pencil, ShoppingCart, Eye, MoreVertical, Trash } from "lucide-react";
+import { Plus, CreditCard, Calendar, TrendingUp, Trash2, Pencil, ShoppingCart, Eye, MoreVertical, Trash, Wallet } from "lucide-react";
 import { motion } from "framer-motion";
 import { Progress } from "@/components/ui/progress";
 import { NovoCartaoModal } from "@/components/modals/NovoCartaoModal";
@@ -64,10 +64,20 @@ export default function Cartoes() {
         limite: Number(card.limit_amount),
         usado: Number(card.used_amount || 0),
         vencimento: card.due_day,
-        cor: card.color || "from-gray-600 to-gray-400"
+        cor: card.color || "from-slate-700 to-slate-900" // Cor padrão mais elegante
       }));
     }
   });
+
+  // Cores suaves para cartões (para rotação visual se sem cor definida)
+  const cardColorPalette = [
+    { bg: "from-slate-800 to-slate-600", border: "border-slate-700", text: "text-slate-100", progress: "bg-slate-400" },
+    { bg: "from-violet-600 to-purple-600", border: "border-violet-500", text: "text-violet-50", progress: "bg-violet-300" },
+    { bg: "from-orange-500 to-amber-500", border: "border-orange-400", text: "text-orange-50", progress: "bg-orange-200" },
+    { bg: "from-blue-600 to-blue-500", border: "border-blue-400", text: "text-blue-50", progress: "bg-blue-300" },
+    { bg: "from-emerald-600 to-teal-600", border: "border-emerald-500", text: "text-emerald-50", progress: "bg-emerald-300" },
+    { bg: "from-rose-600 to-pink-600", border: "border-rose-500", text: "text-rose-50", progress: "bg-rose-300" },
+  ];
 
   // Buscar gastos do cartão selecionado
   const { data: gastosDoCartao = [] } = useQuery({
@@ -425,136 +435,152 @@ export default function Cartoes() {
                 </Card>
               ) : (
                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                  {cartoes.map((cartao, index) => (
-                    <motion.div
-                      key={cartao.id}
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: index * 0.1 }}
-                    >
-                      {/* Visual Card */}
-                      <div className={`bg-gradient-to-br ${cartao.cor} rounded-2xl p-6 text-white mb-4 shadow-lg group relative`}>
-                        <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-8 w-8 text-white hover:bg-white/20 hover:text-white"
-                            onClick={() => handleEditarCartao(cartao)}
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-8 w-8 text-white hover:bg-white/20 hover:text-white"
-                            onClick={() => handleExcluirCartao(cartao.id, cartao.nome)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                        <div className="flex justify-between items-start mb-8">
-                          <div>
-                            <p className="text-white/80 text-sm">Cartão de Crédito</p>
-                            <p className="font-bold text-lg">{cartao.nome}</p>
+                  {cartoes.map((cartao, index) => {
+                    const colors = cardColorPalette[index % cardColorPalette.length];
+                    // Usar a cor do banco se definida, senão usar a paleta rotativa baseada no índice
+                    const bgGradient = cartao.cor && cartao.cor.includes('from-') ? cartao.cor : colors.bg;
+
+                    return (
+                      <motion.div
+                        key={cartao.id}
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: index * 0.1 }}
+                      >
+                        {/* Visual Card */}
+                        <div className={`bg-gradient-to-br ${bgGradient} rounded-2xl p-6 text-white mb-4 shadow-lg group relative hover:shadow-xl transition-all duration-300 hover:-translate-y-1`}>
+                          <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8 text-white hover:bg-white/20 hover:text-white"
+                              onClick={() => handleEditarCartao(cartao)}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8 text-white hover:bg-white/20 hover:text-white"
+                              onClick={() => handleExcluirCartao(cartao.id, cartao.nome)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
                           </div>
-                          <CreditCard className="h-8 w-8 text-white/80" />
-                        </div>
-                        <p className="text-xl tracking-widest mb-4">{cartao.numero}</p>
-                        <div className="flex justify-between items-end">
-                          <div>
-                            <p className="text-white/60 text-xs">Vencimento</p>
-                            <p className="font-medium">Dia {cartao.vencimento}</p>
+                          <div className="flex justify-between items-start mb-8">
+                            <div>
+                              <p className="text-white/80 text-sm font-medium">Cartão de Crédito</p>
+                              <p className="font-bold text-lg tracking-wide">{cartao.nome}</p>
+                            </div>
+                            <div className="p-2 bg-white/10 rounded-lg backdrop-blur-sm">
+                              <CreditCard className="h-6 w-6 text-white" />
+                            </div>
                           </div>
-                          <div className="flex gap-2">
+                          <p className="text-xl tracking-[0.15em] mb-6 font-mono opacity-90">{cartao.numero}</p>
+                          <div className="flex justify-between items-end">
+                            <div>
+                              <p className="text-white/60 text-xs uppercase tracking-wider mb-1">Vencimento</p>
+                              <p className="font-medium">Dia {cartao.vencimento}</p>
+                            </div>
                             <Button
                               size="sm"
                               variant="secondary"
-                              className="bg-white/20 hover:bg-white/30 text-white border-0"
+                              className="bg-white/20 hover:bg-white/30 text-white border-0 backdrop-blur-sm"
                               onClick={() => handleAbrirNovoGasto(cartao)}
                             >
                               <ShoppingCart className="h-4 w-4 mr-1" />
-                              Gasto
+                              Novo Gasto
                             </Button>
                           </div>
                         </div>
-                      </div>
 
-                      {/* Info Card */}
-                      <Card>
-                        <CardContent className="p-4 space-y-4">
-                          <div className="flex justify-between items-center">
-                            <span className="text-sm text-muted-foreground">Limite utilizado</span>
-                            <span className="text-sm font-medium">
-                              {cartao.limite > 0 ? Math.round((cartao.usado / cartao.limite) * 100) : 0}%
-                            </span>
-                          </div>
-                          <Progress value={cartao.limite > 0 ? (cartao.usado / cartao.limite) * 100 : 0} className="h-2" />
-                          <div className="flex justify-between text-sm">
-                            <div>
-                              <p className="text-muted-foreground">Usado</p>
-                              <p className="font-semibold text-foreground">R$ {cartao.usado.toLocaleString('pt-BR')}</p>
+                        {/* Info Card */}
+                        <Card className="hover:shadow-md transition-shadow -mt-2 z-0 relative pt-2 border-t-0 rounded-t-none">
+                          <CardContent className="p-5 space-y-4">
+                            <div className="space-y-2">
+                              <div className="flex justify-between items-center text-sm">
+                                <span className="text-muted-foreground font-medium">Limite utilizado</span>
+                                <span className={`font-bold ${cartao.usado > cartao.limite ? 'text-destructive' : 'text-primary'}`}>
+                                  {cartao.limite > 0 ? Math.round((cartao.usado / cartao.limite) * 100) : 0}%
+                                </span>
+                              </div>
+                              <Progress value={cartao.limite > 0 ? (cartao.usado / cartao.limite) * 100 : 0} className="h-2.5 bg-secondary/50" />
                             </div>
-                            <div className="text-right">
-                              <p className="text-muted-foreground">Disponível</p>
-                              <p className="font-semibold text-success">R$ {(cartao.limite - cartao.usado).toLocaleString('pt-BR')}</p>
+
+                            <div className="grid grid-cols-2 gap-4 text-sm pt-2">
+                              <div className="p-2 rounded-lg bg-red-50 dark:bg-red-900/10 border border-red-100 dark:border-red-900/20">
+                                <p className="text-xs text-red-600 dark:text-red-400 font-medium mb-1">Fatura Atual</p>
+                                <p className="font-bold text-red-700 dark:text-red-300">
+                                  R$ {cartao.usado.toLocaleString('pt-BR')}
+                                </p>
+                              </div>
+                              <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-900/10 border border-emerald-100 dark:border-emerald-900/20 text-right">
+                                <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mb-1">Disponível</p>
+                                <p className="font-bold text-emerald-700 dark:text-emerald-300">
+                                  R$ {(cartao.limite - cartao.usado).toLocaleString('pt-BR')}
+                                </p>
+                              </div>
                             </div>
-                          </div>
-                          <Button
-                            className="w-full"
-                            variant="outline"
-                            onClick={() => handleVerFatura(cartao)}
-                            disabled={cartao.usado === 0}
-                          >
-                            Pagar Fatura
-                          </Button>
-                        </CardContent>
-                      </Card>
-                    </motion.div>
-                  ))}
+
+                            <Button
+                              className="w-full"
+                              variant={cartao.usado > 0 ? "default" : "outline"}
+                              onClick={() => handleVerFatura(cartao)}
+                              disabled={cartao.usado === 0}
+                            >
+                              {cartao.usado > 0 ? "Ver Fatura & Pagar" : "Fatura Zerada"}
+                            </Button>
+                          </CardContent>
+                        </Card>
+                      </motion.div>
+                    )
+                  })}
                 </div>
               )}
 
               {/* Resumo */}
-              <div className="grid gap-4 md:grid-cols-3">
-                <Card>
+              <div className="grid gap-4 md:grid-cols-3 mt-6">
+                <Card className="bg-gradient-to-br from-red-50 to-pink-50 border-red-100 shadow-sm">
                   <CardContent className="p-6">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
-                        <CreditCard className="h-5 w-5 text-primary" />
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-xl bg-red-100 flex items-center justify-center">
+                        <CreditCard className="h-6 w-6 text-red-600" />
                       </div>
                       <div>
-                        <p className="text-sm text-muted-foreground">Total de Faturas</p>
-                        <p className="text-xl font-bold text-foreground">
+                        <p className="text-sm text-red-700 font-medium">Total de Faturas</p>
+                        <p className="text-2xl font-bold text-red-800">
                           R$ {cartoes.reduce((acc, c) => acc + c.usado, 0).toLocaleString('pt-BR')}
                         </p>
                       </div>
                     </div>
                   </CardContent>
                 </Card>
-                <Card>
+
+                <Card className="bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-100 shadow-sm">
                   <CardContent className="p-6">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-success/20 flex items-center justify-center">
-                        <TrendingUp className="h-5 w-5 text-success" />
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-xl bg-emerald-100 flex items-center justify-center">
+                        <Wallet className="h-6 w-6 text-emerald-600" />
                       </div>
                       <div>
-                        <p className="text-sm text-muted-foreground">Limite Total</p>
-                        <p className="text-xl font-bold text-foreground">
+                        <p className="text-sm text-emerald-700 font-medium">Limite Total</p>
+                        <p className="text-2xl font-bold text-emerald-800">
                           R$ {cartoes.reduce((acc, c) => acc + c.limite, 0).toLocaleString('pt-BR')}
                         </p>
                       </div>
                     </div>
                   </CardContent>
                 </Card>
-                <Card>
+
+                <Card className="bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-100 shadow-sm">
                   <CardContent className="p-6">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-accent/20 flex items-center justify-center">
-                        <Calendar className="h-5 w-5 text-accent" />
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center">
+                        <Calendar className="h-6 w-6 text-blue-600" />
                       </div>
                       <div>
-                        <p className="text-sm text-muted-foreground">Próximo Vencimento</p>
-                        <p className="text-xl font-bold text-foreground">Dia {proximoVencimento}</p>
+                        <p className="text-sm text-blue-700 font-medium">Próximo Vencimento</p>
+                        <p className="text-2xl font-bold text-blue-800">Dia {proximoVencimento}</p>
                       </div>
                     </div>
                   </CardContent>

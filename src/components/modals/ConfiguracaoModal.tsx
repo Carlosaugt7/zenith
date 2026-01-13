@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 
 interface ConfiguracaoModalProps {
   open: boolean;
@@ -22,10 +24,15 @@ export function ConfiguracaoModal({ open, onOpenChange, tipo }: ConfiguracaoModa
   const [senhaAtual, setSenhaAtual] = useState("");
   const [novaSenha, setNovaSenha] = useState("");
   const [confirmarSenha, setConfirmarSenha] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [showSenhaAtual, setShowSenhaAtual] = useState(false);
+  const [showNovaSenha, setShowNovaSenha] = useState(false);
+  const [showConfirmarSenha, setShowConfirmarSenha] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+    setLoading(true);
+
     if (tipo === "senha") {
       if (novaSenha !== confirmarSenha) {
         toast({
@@ -33,28 +40,85 @@ export function ConfiguracaoModal({ open, onOpenChange, tipo }: ConfiguracaoModa
           description: "As senhas não coincidem.",
           variant: "destructive",
         });
+        setLoading(false);
         return;
       }
-      toast({
-        title: "Senha alterada!",
-        description: "Sua senha foi atualizada com sucesso.",
-      });
+
+      if (novaSenha.length < 6) {
+        toast({
+          title: "Erro",
+          description: "A nova senha deve ter pelo menos 6 caracteres.",
+          variant: "destructive",
+        });
+        setLoading(false);
+        return;
+      }
+
+      try {
+        // Get current user email
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user || !user.email) {
+          throw new Error("Usuário não encontrado");
+        }
+
+        // Verify current password by re-authenticating
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: user.email,
+          password: senhaAtual,
+        });
+
+        if (signInError) {
+          toast({
+            title: "Erro",
+            description: "Senha atual incorreta.",
+            variant: "destructive",
+          });
+          setLoading(false);
+          return;
+        }
+
+        // Update to new password
+        const { error: updateError } = await supabase.auth.updateUser({
+          password: novaSenha
+        });
+
+        if (updateError) {
+          throw updateError;
+        }
+
+        toast({
+          title: "Senha alterada!",
+          description: "Sua senha foi atualizada com sucesso.",
+        });
+
+        setSenhaAtual("");
+        setNovaSenha("");
+        setConfirmarSenha("");
+        onOpenChange(false);
+      } catch (error: any) {
+        toast({
+          title: "Erro ao alterar senha",
+          description: error.message,
+          variant: "destructive",
+        });
+      } finally {
+        setLoading(false);
+      }
     } else if (tipo === "2fa") {
       toast({
         title: "2FA Configurado!",
         description: "A autenticação em dois fatores foi ativada.",
       });
+      setLoading(false);
+      onOpenChange(false);
     } else if (tipo === "sessoes") {
       toast({
         title: "Sessões encerradas!",
         description: "Todas as outras sessões foram desconectadas.",
       });
+      setLoading(false);
+      onOpenChange(false);
     }
-    
-    setSenhaAtual("");
-    setNovaSenha("");
-    setConfirmarSenha("");
-    onOpenChange(false);
   };
 
   const getTitle = () => {
@@ -86,33 +150,68 @@ export function ConfiguracaoModal({ open, onOpenChange, tipo }: ConfiguracaoModa
               <>
                 <div className="grid gap-2">
                   <Label htmlFor="senhaAtual">Senha atual</Label>
-                  <Input
-                    id="senhaAtual"
-                    type="password"
-                    value={senhaAtual}
-                    onChange={(e) => setSenhaAtual(e.target.value)}
-                    required
-                  />
+                  <div className="relative">
+                    <Input
+                      id="senhaAtual"
+                      type={showSenhaAtual ? "text" : "password"}
+                      value={senhaAtual}
+                      onChange={(e) => setSenhaAtual(e.target.value)}
+                      required
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                      onClick={() => setShowSenhaAtual(!showSenhaAtual)}
+                    >
+                      {showSenhaAtual ? <EyeOff className="h-4 w-4 text-muted-foreground" /> : <Eye className="h-4 w-4 text-muted-foreground" />}
+                    </Button>
+                  </div>
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="novaSenha">Nova senha</Label>
-                  <Input
-                    id="novaSenha"
-                    type="password"
-                    value={novaSenha}
-                    onChange={(e) => setNovaSenha(e.target.value)}
-                    required
-                  />
+                  <div className="relative">
+                    <Input
+                      id="novaSenha"
+                      type={showNovaSenha ? "text" : "password"}
+                      value={novaSenha}
+                      onChange={(e) => setNovaSenha(e.target.value)}
+                      required
+                      minLength={6}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                      onClick={() => setShowNovaSenha(!showNovaSenha)}
+                    >
+                      {showNovaSenha ? <EyeOff className="h-4 w-4 text-muted-foreground" /> : <Eye className="h-4 w-4 text-muted-foreground" />}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">Mínimo de 6 caracteres</p>
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="confirmarSenha">Confirmar nova senha</Label>
-                  <Input
-                    id="confirmarSenha"
-                    type="password"
-                    value={confirmarSenha}
-                    onChange={(e) => setConfirmarSenha(e.target.value)}
-                    required
-                  />
+                  <div className="relative">
+                    <Input
+                      id="confirmarSenha"
+                      type={showConfirmarSenha ? "text" : "password"}
+                      value={confirmarSenha}
+                      onChange={(e) => setConfirmarSenha(e.target.value)}
+                      required
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                      onClick={() => setShowConfirmarSenha(!showConfirmarSenha)}
+                    >
+                      {showConfirmarSenha ? <EyeOff className="h-4 w-4 text-muted-foreground" /> : <Eye className="h-4 w-4 text-muted-foreground" />}
+                    </Button>
+                  </div>
                 </div>
               </>
             )}
@@ -158,8 +257,8 @@ export function ConfiguracaoModal({ open, onOpenChange, tipo }: ConfiguracaoModa
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
-            <Button type="submit" className="gradient-primary">
-              {tipo === "sessoes" ? "Encerrar Todas" : "Confirmar"}
+            <Button type="submit" className="gradient-primary" disabled={loading}>
+              {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : (tipo === "sessoes" ? "Encerrar Todas" : "Confirmar")}
             </Button>
           </DialogFooter>
         </form>
@@ -167,3 +266,4 @@ export function ConfiguracaoModal({ open, onOpenChange, tipo }: ConfiguracaoModa
     </Dialog>
   );
 }
+

@@ -9,17 +9,37 @@ import { motion } from "framer-motion";
 import { NovaEmpresaModal } from "@/components/modals/NovaEmpresaModal";
 import { toast } from "@/hooks/use-toast";
 
-const modulos = [
-  { icon: FileText, titulo: "Notas Fiscais", desc: "Emitir e gerenciar NF-e", cor: "bg-blue-500" },
-  { icon: Receipt, titulo: "Contas a Pagar", desc: "0 pendentes", cor: "bg-red-500" },
-  { icon: DollarSign, titulo: "Contas a Receber", desc: "0 pendentes", cor: "bg-green-500" },
-  { icon: Package, titulo: "Estoque", desc: "0 produtos", cor: "bg-purple-500" },
+const businessModules = [
+  {
+    icon: FileText,
+    titulo: "Notas Fiscais",
+    desc: "Emitir e gerenciar NF-e",
+    colors: { bg: "from-blue-50 to-indigo-50", border: "border-blue-200", icon: "text-blue-600", iconBg: "bg-blue-100" }
+  },
+  {
+    icon: Receipt,
+    titulo: "Contas a Pagar",
+    desc: "0 pendentes",
+    colors: { bg: "from-rose-50 to-red-50", border: "border-rose-200", icon: "text-rose-600", iconBg: "bg-rose-100" }
+  },
+  {
+    icon: DollarSign,
+    titulo: "Contas a Receber",
+    desc: "0 pendentes",
+    colors: { bg: "from-emerald-50 to-teal-50", border: "border-emerald-200", icon: "text-emerald-600", iconBg: "bg-emerald-100" }
+  },
+  {
+    icon: Package,
+    titulo: "Estoque",
+    desc: "0 produtos",
+    colors: { bg: "from-purple-50 to-violet-50", border: "border-purple-200", icon: "text-purple-600", iconBg: "bg-purple-100" }
+  },
 ];
 
 export default function Empresa() {
   const [novaEmpresaOpen, setNovaEmpresaOpen] = useState(false);
 
-  const handleModuloClick = (modulo: typeof modulos[0]) => {
+  const handleModuloClick = (modulo: typeof businessModules[0]) => {
     toast({
       title: modulo.titulo,
       description: `Abrindo módulo de ${modulo.titulo.toLowerCase()}`,
@@ -51,54 +71,54 @@ export default function Empresa() {
 
               {/* Indicadores */}
               <div className="grid gap-4 md:grid-cols-4">
-                <Card>
+                <Card className="bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-100 shadow-sm">
                   <CardContent className="p-6">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-success/20 flex items-center justify-center">
-                        <TrendingUp className="h-5 w-5 text-success" />
+                    <div className="flex items-center gap-4">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center">
+                        <TrendingUp className="h-5 w-5 text-emerald-600" />
                       </div>
                       <div>
-                        <p className="text-sm text-muted-foreground">Receita Mensal</p>
-                        <p className="text-xl font-bold text-foreground">R$ 0,00</p>
+                        <p className="text-sm text-emerald-700 font-medium">Receita Mensal</p>
+                        <p className="text-xl font-bold text-emerald-800">R$ 0,00</p>
                       </div>
                     </div>
                   </CardContent>
                 </Card>
-                <Card>
+                <Card className="bg-gradient-to-br from-red-50 to-rose-50 border-red-100 shadow-sm">
                   <CardContent className="p-6">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-destructive/20 flex items-center justify-center">
-                        <TrendingDown className="h-5 w-5 text-destructive" />
+                    <div className="flex items-center gap-4">
+                      <div className="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center">
+                        <TrendingDown className="h-5 w-5 text-red-600" />
                       </div>
                       <div>
-                        <p className="text-sm text-muted-foreground">Despesas</p>
-                        <p className="text-xl font-bold text-foreground">R$ 0,00</p>
+                        <p className="text-sm text-red-700 font-medium">Despesas</p>
+                        <p className="text-xl font-bold text-red-800">R$ 0,00</p>
                       </div>
                     </div>
                   </CardContent>
                 </Card>
-                <Card>
+                <Card className="bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-100 shadow-sm">
                   <CardContent className="p-6">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
-                        <DollarSign className="h-5 w-5 text-primary" />
+                    <div className="flex items-center gap-4">
+                      <div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center">
+                        <DollarSign className="h-5 w-5 text-blue-600" />
                       </div>
                       <div>
-                        <p className="text-sm text-muted-foreground">Lucro Líquido</p>
-                        <p className="text-xl font-bold text-success">R$ 0,00</p>
+                        <p className="text-sm text-blue-700 font-medium">Lucro Líquido</p>
+                        <p className="text-xl font-bold text-blue-800">R$ 0,00</p>
                       </div>
                     </div>
                   </CardContent>
                 </Card>
-                <Card>
+                <Card className="bg-gradient-to-br from-amber-50 to-orange-50 border-amber-100 shadow-sm">
                   <CardContent className="p-6">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-accent/20 flex items-center justify-center">
-                        <Receipt className="h-5 w-5 text-accent" />
+                    <div className="flex items-center gap-4">
+                      <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center">
+                        <Receipt className="h-5 w-5 text-amber-600" />
                       </div>
                       <div>
-                        <p className="text-sm text-muted-foreground">A Receber</p>
-                        <p className="text-xl font-bold text-foreground">R$ 0,00</p>
+                        <p className="text-sm text-amber-700 font-medium">A Receber</p>
+                        <p className="text-xl font-bold text-amber-800">R$ 0,00</p>
                       </div>
                     </div>
                   </CardContent>
@@ -107,7 +127,7 @@ export default function Empresa() {
 
               {/* Módulos */}
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                {modulos.map((modulo, index) => (
+                {businessModules.map((modulo, index) => (
                   <motion.div
                     key={modulo.titulo}
                     initial={{ opacity: 0, y: 20 }}
@@ -115,15 +135,15 @@ export default function Empresa() {
                     transition={{ delay: index * 0.1 }}
                   >
                     <Card
-                      className="hover:shadow-lg transition-shadow cursor-pointer"
+                      className={`border bg-gradient-to-br ${modulo.colors.bg} ${modulo.colors.border} hover:shadow-lg transition-all duration-300 hover:-translate-y-1 cursor-pointer`}
                       onClick={() => handleModuloClick(modulo)}
                     >
                       <CardContent className="p-6">
-                        <div className={`w-12 h-12 rounded-xl ${modulo.cor} flex items-center justify-center mb-4`}>
-                          <modulo.icon className="h-6 w-6 text-white" />
+                        <div className={`w-12 h-12 rounded-xl ${modulo.colors.iconBg} flex items-center justify-center mb-4`}>
+                          <modulo.icon className={`h-6 w-6 ${modulo.colors.icon}`} />
                         </div>
                         <h3 className="font-semibold text-foreground">{modulo.titulo}</h3>
-                        <p className="text-sm text-muted-foreground">{modulo.desc}</p>
+                        <p className="text-sm text-muted-foreground opacity-80">{modulo.desc}</p>
                       </CardContent>
                     </Card>
                   </motion.div>

@@ -15,7 +15,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Search, Edit, Trash2, Ban, Shield, MoreHorizontal } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Search, Edit, Trash2, Ban, Shield, MoreHorizontal, UserCheck, Loader2 } from "lucide-react";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -24,6 +25,21 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 
@@ -32,6 +48,20 @@ export default function Admin() {
     const [users, setUsers] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState("");
+    const [actionLoading, setActionLoading] = useState(false);
+
+    // Modal states
+    const [editModalOpen, setEditModalOpen] = useState(false);
+    const [planModalOpen, setPlanModalOpen] = useState(false);
+    const [confirmModalOpen, setConfirmModalOpen] = useState(false);
+    const [selectedUser, setSelectedUser] = useState<any>(null);
+    const [confirmAction, setConfirmAction] = useState<"block" | "delete" | "admin" | null>(null);
+
+    // Edit form states
+    const [editName, setEditName] = useState("");
+    const [editEmail, setEditEmail] = useState("");
+    const [editRole, setEditRole] = useState("user");
+    const [editPlan, setEditPlan] = useState("free");
 
     useEffect(() => {
         checkAdmin();
@@ -45,7 +75,6 @@ export default function Admin() {
             return;
         }
 
-        // Check if user is admin based on metadata or profile
         const { data: profile } = await supabase
             .from('profiles')
             .select('role')
@@ -83,12 +112,162 @@ export default function Admin() {
         }
     };
 
-    const handleAction = (action: string, userId: string) => {
-        toast({
-            title: "Ação Admin",
-            description: `Ação '${action}' solicitada para o usuário ${userId}. (Requer backend/RLS configurado)`,
-        });
-        // Aqui implementariamos a lógica real de atualização
+    const openEditModal = (user: any) => {
+        setSelectedUser(user);
+        setEditName(user.full_name || "");
+        setEditEmail(user.email || "");
+        setEditRole(user.role || "user");
+        setEditModalOpen(true);
+    };
+
+    const openPlanModal = (user: any) => {
+        setSelectedUser(user);
+        setEditPlan(user.plan || "free");
+        setPlanModalOpen(true);
+    };
+
+    const openConfirmModal = (user: any, action: "block" | "delete" | "admin") => {
+        setSelectedUser(user);
+        setConfirmAction(action);
+        setConfirmModalOpen(true);
+    };
+
+    const handleEditUser = async () => {
+        if (!selectedUser) return;
+        setActionLoading(true);
+
+        try {
+            const { error } = await supabase
+                .from('profiles')
+                .update({
+                    full_name: editName,
+                    role: editRole,
+                })
+                .eq('id', selectedUser.id);
+
+            if (error) throw error;
+
+            toast({
+                title: "Usuário atualizado!",
+                description: "As informações foram salvas com sucesso.",
+            });
+
+            fetchUsers();
+            setEditModalOpen(false);
+        } catch (error: any) {
+            toast({
+                title: "Erro ao atualizar",
+                description: error.message,
+                variant: "destructive",
+            });
+        } finally {
+            setActionLoading(false);
+        }
+    };
+
+    const handleChangePlan = async () => {
+        if (!selectedUser) return;
+        setActionLoading(true);
+
+        try {
+            const { error } = await supabase
+                .from('profiles')
+                .update({ plan: editPlan })
+                .eq('id', selectedUser.id);
+
+            if (error) throw error;
+
+            toast({
+                title: "Plano alterado!",
+                description: `O plano foi alterado para ${editPlan}.`,
+            });
+
+            fetchUsers();
+            setPlanModalOpen(false);
+        } catch (error: any) {
+            toast({
+                title: "Erro ao alterar plano",
+                description: error.message,
+                variant: "destructive",
+            });
+        } finally {
+            setActionLoading(false);
+        }
+    };
+
+    const handleConfirmAction = async () => {
+        if (!selectedUser || !confirmAction) return;
+        setActionLoading(true);
+
+        try {
+            if (confirmAction === "admin") {
+                const { error } = await supabase
+                    .from('profiles')
+                    .update({ role: 'admin' })
+                    .eq('id', selectedUser.id);
+
+                if (error) throw error;
+
+                toast({
+                    title: "Administrador adicionado!",
+                    description: `${selectedUser.full_name || selectedUser.email} agora é admin.`,
+                });
+            } else if (confirmAction === "block") {
+                const { error } = await supabase
+                    .from('profiles')
+                    .update({ status: 'blocked' })
+                    .eq('id', selectedUser.id);
+
+                if (error) throw error;
+
+                toast({
+                    title: "Usuário bloqueado!",
+                    description: `${selectedUser.full_name || selectedUser.email} foi bloqueado.`,
+                });
+            } else if (confirmAction === "delete") {
+                const { error } = await supabase
+                    .from('profiles')
+                    .delete()
+                    .eq('id', selectedUser.id);
+
+                if (error) throw error;
+
+                toast({
+                    title: "Usuário excluído!",
+                    description: `${selectedUser.full_name || selectedUser.email} foi removido.`,
+                    variant: "destructive",
+                });
+            }
+
+            fetchUsers();
+            setConfirmModalOpen(false);
+        } catch (error: any) {
+            toast({
+                title: "Erro na ação",
+                description: error.message,
+                variant: "destructive",
+            });
+        } finally {
+            setActionLoading(false);
+        }
+    };
+
+    const getConfirmTitle = () => {
+        switch (confirmAction) {
+            case "admin": return "Tornar Administrador?";
+            case "block": return "Bloquear Usuário?";
+            case "delete": return "Excluir Usuário?";
+            default: return "";
+        }
+    };
+
+    const getConfirmDescription = () => {
+        switch (confirmAction) {
+            case "admin": return `${selectedUser?.full_name || selectedUser?.email} terá acesso total ao painel administrativo.`;
+            case "block": return `${selectedUser?.full_name || selectedUser?.email} não poderá mais acessar a plataforma.`;
+            case "delete": return `Esta ação é irreversível. Todos os dados de ${selectedUser?.full_name || selectedUser?.email} serão perdidos.`;
+            default: return "";
+        }
     };
 
     const filteredUsers = users.filter(user =>
@@ -134,6 +313,8 @@ export default function Admin() {
                                                 <TableHead>Nome</TableHead>
                                                 <TableHead>Email</TableHead>
                                                 <TableHead>Role</TableHead>
+                                                <TableHead>Plano</TableHead>
+                                                <TableHead>Status</TableHead>
                                                 <TableHead>Data Cadastro</TableHead>
                                                 <TableHead className="text-right">Ações</TableHead>
                                             </TableRow>
@@ -141,13 +322,13 @@ export default function Admin() {
                                         <TableBody>
                                             {loading ? (
                                                 <TableRow>
-                                                    <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                                                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                                                         Carregando usuários...
                                                     </TableCell>
                                                 </TableRow>
                                             ) : filteredUsers.length === 0 ? (
                                                 <TableRow>
-                                                    <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                                                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                                                         Nenhum usuário encontrado.
                                                     </TableCell>
                                                 </TableRow>
@@ -161,6 +342,16 @@ export default function Admin() {
                                                                 {user.role || 'user'}
                                                             </Badge>
                                                         </TableCell>
+                                                        <TableCell>
+                                                            <Badge variant="outline">
+                                                                {user.plan || 'free'}
+                                                            </Badge>
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            <Badge variant={user.status === 'blocked' ? "destructive" : "secondary"} className={user.status !== 'blocked' ? "bg-green-100 text-green-700" : ""}>
+                                                                {user.status === 'blocked' ? 'Bloqueado' : 'Ativo'}
+                                                            </Badge>
+                                                        </TableCell>
                                                         <TableCell>{new Date(user.created_at).toLocaleDateString()}</TableCell>
                                                         <TableCell className="text-right">
                                                             <DropdownMenu>
@@ -171,17 +362,22 @@ export default function Admin() {
                                                                 </DropdownMenuTrigger>
                                                                 <DropdownMenuContent align="end">
                                                                     <DropdownMenuLabel>Ações</DropdownMenuLabel>
-                                                                    <DropdownMenuItem onClick={() => handleAction('edit', user.id)}>
+                                                                    <DropdownMenuItem onClick={() => openEditModal(user)}>
                                                                         <Edit className="mr-2 h-4 w-4" /> Editar
                                                                     </DropdownMenuItem>
-                                                                    <DropdownMenuItem onClick={() => handleAction('plan', user.id)}>
+                                                                    <DropdownMenuItem onClick={() => openPlanModal(user)}>
                                                                         <Shield className="mr-2 h-4 w-4" /> Alterar Plano
                                                                     </DropdownMenuItem>
+                                                                    {user.role !== 'admin' && (
+                                                                        <DropdownMenuItem onClick={() => openConfirmModal(user, "admin")}>
+                                                                            <UserCheck className="mr-2 h-4 w-4" /> Tornar Admin
+                                                                        </DropdownMenuItem>
+                                                                    )}
                                                                     <DropdownMenuSeparator />
-                                                                    <DropdownMenuItem className="text-orange-600" onClick={() => handleAction('block', user.id)}>
+                                                                    <DropdownMenuItem className="text-orange-600" onClick={() => openConfirmModal(user, "block")}>
                                                                         <Ban className="mr-2 h-4 w-4" /> Bloquear
                                                                     </DropdownMenuItem>
-                                                                    <DropdownMenuItem className="text-destructive" onClick={() => handleAction('delete', user.id)}>
+                                                                    <DropdownMenuItem className="text-destructive" onClick={() => openConfirmModal(user, "delete")}>
                                                                         <Trash2 className="mr-2 h-4 w-4" /> Excluir
                                                                     </DropdownMenuItem>
                                                                 </DropdownMenuContent>
@@ -198,6 +394,106 @@ export default function Admin() {
                     </main>
                 </div>
             </div>
+
+            {/* Edit User Modal */}
+            <Dialog open={editModalOpen} onOpenChange={setEditModalOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Editar Usuário</DialogTitle>
+                        <DialogDescription>Atualize as informações do usuário.</DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                        <div className="grid gap-2">
+                            <Label htmlFor="editName">Nome</Label>
+                            <Input
+                                id="editName"
+                                value={editName}
+                                onChange={(e) => setEditName(e.target.value)}
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="editEmail">Email</Label>
+                            <Input
+                                id="editEmail"
+                                value={editEmail}
+                                disabled
+                                className="bg-muted"
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="editRole">Role</Label>
+                            <Select value={editRole} onValueChange={setEditRole}>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Selecione o role" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="user">Usuário</SelectItem>
+                                    <SelectItem value="admin">Administrador</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setEditModalOpen(false)}>Cancelar</Button>
+                        <Button onClick={handleEditUser} disabled={actionLoading}>
+                            {actionLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Salvar"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Change Plan Modal */}
+            <Dialog open={planModalOpen} onOpenChange={setPlanModalOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Alterar Plano</DialogTitle>
+                        <DialogDescription>Selecione o novo plano para {selectedUser?.full_name || selectedUser?.email}.</DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                        <div className="grid gap-2">
+                            <Label htmlFor="editPlan">Plano</Label>
+                            <Select value={editPlan} onValueChange={setEditPlan}>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Selecione o plano" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="free">Grátis</SelectItem>
+                                    <SelectItem value="basic">Básico</SelectItem>
+                                    <SelectItem value="pro">Pro</SelectItem>
+                                    <SelectItem value="enterprise">Enterprise</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setPlanModalOpen(false)}>Cancelar</Button>
+                        <Button onClick={handleChangePlan} disabled={actionLoading}>
+                            {actionLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Salvar"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Confirm Action Modal */}
+            <Dialog open={confirmModalOpen} onOpenChange={setConfirmModalOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>{getConfirmTitle()}</DialogTitle>
+                        <DialogDescription>{getConfirmDescription()}</DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setConfirmModalOpen(false)}>Cancelar</Button>
+                        <Button
+                            variant={confirmAction === "delete" ? "destructive" : "default"}
+                            onClick={handleConfirmAction}
+                            disabled={actionLoading}
+                        >
+                            {actionLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Confirmar"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </SidebarProvider>
     );
 }
+

@@ -4,7 +4,7 @@ import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, Users, UserPlus, Settings, Crown, Eye, Trash2, Wallet, MoreVertical, Pencil, Trash } from "lucide-react";
+import { Plus, Users, UserPlus, Crown, Eye, Trash2, Wallet, MoreVertical, Pencil, Trash, TrendingDown } from "lucide-react";
 import { motion } from "framer-motion";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -21,11 +21,43 @@ import {
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
+// Cores suaves para membros
+const memberColors = [
+  { bg: "bg-blue-50", border: "border-blue-200", avatar: "bg-blue-500" },
+  { bg: "bg-emerald-50", border: "border-emerald-200", avatar: "bg-emerald-500" },
+  { bg: "bg-purple-50", border: "border-purple-200", avatar: "bg-purple-500" },
+  { bg: "bg-amber-50", border: "border-amber-200", avatar: "bg-amber-500" },
+  { bg: "bg-rose-50", border: "border-rose-200", avatar: "bg-rose-500" },
+  { bg: "bg-cyan-50", border: "border-cyan-200", avatar: "bg-cyan-500" },
+];
+
+// Cores suaves para contas
+const accountColors = [
+  { bg: "from-blue-50 to-indigo-50", border: "border-blue-200", icon: "text-blue-600" },
+  { bg: "from-emerald-50 to-teal-50", border: "border-emerald-200", icon: "text-emerald-600" },
+  { bg: "from-purple-50 to-violet-50", border: "border-purple-200", icon: "text-purple-600" },
+  { bg: "from-amber-50 to-yellow-50", border: "border-amber-200", icon: "text-amber-600" },
+  { bg: "from-rose-50 to-pink-50", border: "border-rose-200", icon: "text-rose-600" },
+  { bg: "from-cyan-50 to-sky-50", border: "border-cyan-200", icon: "text-cyan-600" },
+];
+
 export default function Familia() {
   const queryClient = useQueryClient();
   const [convidarOpen, setConvidarOpen] = useState(false);
   const [novaContaOpen, setNovaContaOpen] = useState(false);
   const [contaParaEditar, setContaParaEditar] = useState<any>(null);
+
+  // Buscar transações para calcular gastos
+  const { data: transactions = [] } = useQuery({
+    queryKey: ['transactions'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('transactions')
+        .select('*');
+      if (error) throw error;
+      return data;
+    }
+  });
 
   // Buscar todos os membros da mesma família (tabela profiles)
   const { data: membros = [] } = useQuery({
@@ -57,6 +89,7 @@ export default function Familia() {
         email: m.email,
         role: m.role || 'membro',
         gastos: 0,
+        saldo: 0,
         status: 'active'
       }));
     }
@@ -74,6 +107,57 @@ export default function Familia() {
       return data;
     }
   });
+
+  // Calcular saldo total (Orçamento Familiar)
+  const saldoTotal = accounts.reduce((acc, conta) => acc + Number(conta.balance || 0), 0);
+
+  // Calcular gastos do mês
+  const now = new Date();
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const gastosMes = transactions
+    .filter((t: any) => t.type === 'expense' && new Date(t.date) >= startOfMonth)
+    .reduce((acc: number, t: any) => acc + Number(t.amount || 0), 0);
+
+  // Função para verificar se o nome da conta contém o nome do membro
+  const contaPertenceAoMembro = (nomeConta: string, nomeMembro: string) => {
+    const nomeContaLower = nomeConta.toLowerCase();
+    const nomeMembroLower = nomeMembro.toLowerCase();
+    // Pegar apenas o primeiro nome do membro para comparação
+    const primeiroNome = nomeMembroLower.split(' ')[0];
+    return nomeContaLower.includes(primeiroNome);
+  };
+
+  // Calcular saldo por membro baseado no nome das contas
+  const calcularSaldoPorMembro = (nomeMembro: string) => {
+    return accounts
+      .filter((conta: any) => contaPertenceAoMembro(conta.name, nomeMembro))
+      .reduce((acc: number, conta: any) => acc + Number(conta.balance || 0), 0);
+  };
+
+  // Calcular gastos por membro baseado nas transações das contas do membro
+  const calcularGastosPorMembro = (nomeMembro: string) => {
+    // Encontrar IDs das contas do membro
+    const contasDoMembro = accounts.filter((conta: any) =>
+      contaPertenceAoMembro(conta.name, nomeMembro)
+    );
+    const idsContasDoMembro = contasDoMembro.map((c: any) => c.id);
+
+    // Somar despesas do mês nas contas do membro
+    return transactions
+      .filter((t: any) =>
+        t.type === 'expense' &&
+        new Date(t.date) >= startOfMonth &&
+        idsContasDoMembro.includes(t.account_id)
+      )
+      .reduce((acc: number, t: any) => acc + Number(t.amount || 0), 0);
+  };
+
+  // Adicionar gastos e saldo aos membros (baseado no nome das contas)
+  const membrosComDados = membros.map(m => ({
+    ...m,
+    gastos: calcularGastosPorMembro(m.nome),
+    saldo: calcularSaldoPorMembro(m.nome)
+  }));
 
   const deleteMember = useMutation({
     mutationFn: async (id: string) => {
@@ -119,24 +203,17 @@ export default function Familia() {
     setNovaContaOpen(true);
   };
 
-  const handleVerMembro = (membro: typeof membros[0]) => {
+  const handleVerMembro = (membro: typeof membrosComDados[0]) => {
     toast({
       title: membro.nome,
       description: `${membro.email} - Gastos: R$ ${membro.gastos.toLocaleString('pt-BR')}`,
     });
   };
 
-  const handleExcluirMembro = (membro: typeof membros[0]) => {
+  const handleExcluirMembro = (membro: typeof membrosComDados[0]) => {
     if (confirm(`Tem certeza que deseja remover ${membro.nome} da família?`)) {
       deleteMember.mutate(membro.id);
     }
-  };
-
-  const handleConfigMembro = (membro: typeof membros[0]) => {
-    toast({
-      title: "Configurações",
-      description: `Configurando ${membro.nome}`,
-    });
   };
 
   return (
@@ -155,19 +232,16 @@ export default function Familia() {
                 </div>
                 <Button
                   className="gradient-primary text-primary-foreground shadow-primary"
-                  onClick={() => {
-                    setContaParaEditar(null);
-                    setNovaContaOpen(true);
-                  }}
+                  onClick={() => setConvidarOpen(true)}
                 >
                   <UserPlus className="h-4 w-4 mr-2" />
                   Adicionar Membro
                 </Button>
               </div>
 
-              {/* Resumo Familiar */}
+              {/* Resumo Familiar - Cards com valores reais */}
               <div className="grid gap-4 md:grid-cols-3">
-                <Card>
+                <Card className="shadow-sm hover:shadow-md transition-shadow">
                   <CardContent className="p-6">
                     <div className="flex items-center gap-3">
                       <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
@@ -175,110 +249,117 @@ export default function Familia() {
                       </div>
                       <div>
                         <p className="text-sm text-muted-foreground">Membros</p>
-                        <p className="text-2xl font-bold text-foreground">{membros.length}</p>
+                        <p className="text-2xl font-bold text-foreground">{membrosComDados.length}</p>
                       </div>
                     </div>
                   </CardContent>
                 </Card>
-                <Card>
+                <Card className="shadow-sm hover:shadow-md transition-shadow">
                   <CardContent className="p-6">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl bg-success/20 flex items-center justify-center">
-                        <Wallet className="h-6 w-6 text-success" />
+                      <div className="w-12 h-12 rounded-xl bg-emerald-100 flex items-center justify-center">
+                        <Wallet className="h-6 w-6 text-emerald-600" />
                       </div>
                       <div>
-                        <p className="text-sm text-muted-foreground">Orçamento Familiar</p>
-                        <p className="text-2xl font-bold text-foreground">R$ 0,00</p>
+                        <p className="text-sm text-muted-foreground">Saldo Total</p>
+                        <p className={`text-2xl font-bold ${saldoTotal >= 0 ? 'text-emerald-600' : 'text-destructive'}`}>
+                          {saldoTotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                        </p>
                       </div>
                     </div>
                   </CardContent>
                 </Card>
-                <Card>
+                <Card className="shadow-sm hover:shadow-md transition-shadow">
                   <CardContent className="p-6">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl bg-accent/20 flex items-center justify-center">
-                        <Wallet className="h-6 w-6 text-accent" />
+                      <div className="w-12 h-12 rounded-xl bg-rose-100 flex items-center justify-center">
+                        <TrendingDown className="h-6 w-6 text-rose-600" />
                       </div>
                       <div>
                         <p className="text-sm text-muted-foreground">Gastos do Mês</p>
-                        <p className="text-2xl font-bold text-foreground">R$ 0,00</p>
+                        <p className="text-2xl font-bold text-rose-600">
+                          {gastosMes.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                        </p>
                       </div>
                     </div>
                   </CardContent>
                 </Card>
               </div>
 
-              {/* Membros */}
-              <Card>
+              {/* Membros da Família - Com cores suaves e dados reais */}
+              <Card className="shadow-sm">
                 <CardHeader>
                   <CardTitle>Membros da Família</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-4">
-                    {membros.length > 0 ? membros.map((membro, index) => (
-                      <motion.div
-                        key={membro.id}
-                        initial={{ opacity: 0, x: -20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: index * 0.1 }}
-                        className="flex items-center justify-between p-4 rounded-lg bg-muted/50"
-                      >
-                        <div className="flex items-center gap-4">
-                          <Avatar className="h-12 w-12">
-                            <AvatarFallback className="bg-primary text-primary-foreground">
-                              {membro.nome.split(' ').map((n: string) => n[0]).join('')}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <p className="font-medium text-foreground capitalize">{membro.nome}</p>
-                              {membro.role === 'admin' && (
-                                <Badge variant="secondary" className="gap-1">
-                                  <Crown className="h-3 w-3" />
-                                  Admin
-                                </Badge>
-                              )}
-                              {membro.status === 'pending' && (
-                                <Badge variant="outline" className="text-muted-foreground">Pendente</Badge>
-                              )}
+                  <div className="space-y-3">
+                    {membrosComDados.length > 0 ? membrosComDados.map((membro, index) => {
+                      const colorScheme = memberColors[index % memberColors.length];
+                      return (
+                        <motion.div
+                          key={membro.id}
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: index * 0.1 }}
+                          className={`flex items-center justify-between p-4 rounded-xl border ${colorScheme.bg} ${colorScheme.border} shadow-sm hover:shadow-md transition-all`}
+                        >
+                          <div className="flex items-center gap-4">
+                            <Avatar className="h-12 w-12 shadow-sm">
+                              <AvatarFallback className={`${colorScheme.avatar} text-white font-semibold`}>
+                                {membro.nome.split(' ').map((n: string) => n[0]).join('').substring(0, 2)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <p className="font-medium text-foreground capitalize">{membro.nome}</p>
+                                {membro.role === 'admin' && (
+                                  <Badge variant="secondary" className="gap-1 bg-amber-100 text-amber-700 border-amber-200">
+                                    <Crown className="h-3 w-3" />
+                                    Admin
+                                  </Badge>
+                                )}
+                                {membro.status === 'pending' && (
+                                  <Badge variant="outline" className="text-muted-foreground">Pendente</Badge>
+                                )}
+                              </div>
+                              <p className="text-sm text-muted-foreground">{membro.email}</p>
                             </div>
-                            <p className="text-sm text-muted-foreground">{membro.email}</p>
                           </div>
-                        </div>
-                        <div className="flex items-center gap-4">
-                          <div className="text-right">
-                            <p className="text-sm text-muted-foreground">Gastos do mês</p>
-                            <p className="font-semibold text-foreground">
-                              R$ {membro.gastos.toLocaleString('pt-BR')}
-                            </p>
+                          <div className="flex items-center gap-6">
+                            <div className="text-right">
+                              <p className="text-xs text-muted-foreground">Saldo</p>
+                              <p className="font-semibold text-emerald-600">
+                                {membro.saldo.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className="text-xs text-muted-foreground">Gastos do mês</p>
+                              <p className="font-semibold text-rose-600">
+                                {membro.gastos.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                              </p>
+                            </div>
+                            <div className="flex gap-1">
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="hover:bg-white/50"
+                                onClick={() => handleVerMembro(membro)}
+                              >
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="text-destructive hover:text-destructive hover:bg-rose-50"
+                                onClick={() => handleExcluirMembro(membro)}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
                           </div>
-                          <div className="flex gap-1">
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              onClick={() => handleVerMembro(membro)}
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="text-destructive hover:text-destructive"
-                              onClick={() => handleExcluirMembro(membro)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              onClick={() => handleConfigMembro(membro)}
-                            >
-                              <Settings className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </div>
-                      </motion.div>
-                    )) : (
+                        </motion.div>
+                      );
+                    }) : (
                       <div className="text-center py-8 text-muted-foreground">
                         Nenhum membro na família além de você.
                       </div>
@@ -287,8 +368,8 @@ export default function Familia() {
                 </CardContent>
               </Card>
 
-              {/* Contas Compartilhadas */}
-              <Card>
+              {/* Contas Compartilhadas - Com cores distintas e efeitos */}
+              <Card className="shadow-sm">
                 <CardHeader className="flex flex-row items-center justify-between">
                   <CardTitle>Contas Compartilhadas</CardTitle>
                   <Button
@@ -315,40 +396,52 @@ export default function Familia() {
                     </div>
                   ) : (
                     <div className="grid gap-4 md:grid-cols-2">
-                      {accounts.map((acc: any) => (
-                        <div key={acc.id} className="p-4 rounded-lg border bg-card relative group">
-                          <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon" className="h-8 w-8">
-                                  <MoreVertical className="h-4 w-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => handleEditarConta(acc)}>
-                                  <Pencil className="mr-2 h-4 w-4" />
-                                  Editar
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  className="text-destructive focus:text-destructive"
-                                  onClick={() => handleExcluirConta(acc)}
-                                >
-                                  <Trash className="mr-2 h-4 w-4" />
-                                  Excluir
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </div>
-                          <div className="flex items-center justify-between mb-3">
-                            <span className="font-medium">{acc.name}</span>
-                            <Badge variant="secondary" className="capitalize">{acc.type}</Badge>
-                          </div>
-                          <p className={`text-2xl font-bold mb-1 ${acc.balance < 0 ? 'text-destructive' : 'text-foreground'}`}>
-                            {Number(acc.balance).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                          </p>
-                          <p className="text-sm text-muted-foreground">Saldo atual</p>
-                        </div>
-                      ))}
+                      {accounts.map((acc: any, index: number) => {
+                        const colorScheme = accountColors[index % accountColors.length];
+                        return (
+                          <motion.div
+                            key={acc.id}
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: index * 0.1 }}
+                            className={`p-5 rounded-xl border bg-gradient-to-br ${colorScheme.bg} ${colorScheme.border} relative group shadow-sm hover:shadow-lg transition-all duration-300 hover:-translate-y-1`}
+                          >
+                            <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-white/50">
+                                    <MoreVertical className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem onClick={() => handleEditarConta(acc)}>
+                                    <Pencil className="mr-2 h-4 w-4" />
+                                    Editar
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    className="text-destructive focus:text-destructive"
+                                    onClick={() => handleExcluirConta(acc)}
+                                  >
+                                    <Trash className="mr-2 h-4 w-4" />
+                                    Excluir
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
+                            <div className="flex items-center justify-between mb-3">
+                              <div className="flex items-center gap-2">
+                                <Wallet className={`h-5 w-5 ${colorScheme.icon}`} />
+                                <span className="font-semibold text-foreground">{acc.name}</span>
+                              </div>
+                              <Badge variant="secondary" className="capitalize bg-white/60">{acc.type}</Badge>
+                            </div>
+                            <p className={`text-2xl font-bold mb-1 ${Number(acc.balance) < 0 ? 'text-destructive' : 'text-foreground'}`}>
+                              {Number(acc.balance).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                            </p>
+                            <p className="text-sm text-muted-foreground">Saldo atual</p>
+                          </motion.div>
+                        );
+                      })}
                     </div>
                   )}
                 </CardContent>
