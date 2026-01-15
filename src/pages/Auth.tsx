@@ -141,9 +141,15 @@ export default function Auth() {
         e.preventDefault();
         setLoading(true);
 
+        // Usa a URL de produção se não estiver em localhost
+        const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+        const redirectUrl = isLocalhost
+            ? window.location.origin + "/auth"
+            : "https://zeneth.rsconsultoria.pro/auth";
+
         try {
             const { error } = await supabase.auth.resetPasswordForEmail(resetEmail, {
-                redirectTo: window.location.origin + "/auth",
+                redirectTo: redirectUrl,
             });
 
             if (error) throw error;
