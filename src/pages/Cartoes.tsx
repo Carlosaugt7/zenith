@@ -116,40 +116,19 @@ export default function Cartoes() {
 
   const registrarGasto = useMutation({
     mutationFn: async ({ cardId, descricao, valor, data, parcelas }: { cardId: string; descricao: string; valor: number; data: string; parcelas: number }) => {
-      // 1. Buscar o usado atual
-      const { data: card, error: fetchError } = await supabase
-        .from('credit_cards')
-        .select('used_amount')
-        .eq('id', cardId)
-        .single();
+      // Inserir na tabela card_expenses (A trigger no banco atualizará o saldo do cartão)
+      const { error } = await supabase
+        .from('card_expenses')
+        .insert({
+          credit_card_id: cardId,
+          description: descricao,
+          amount: valor,
+          date: new Date(data).toISOString(),
+          installments: parcelas,
+          family_id: familyId
+        });
 
-      if (fetchError) throw fetchError;
-
-      const novoUsado = Number(card.used_amount || 0) + valor;
-
-      // 2. Atualizar o usado do cartão
-      const { error: updateError } = await supabase
-        .from('credit_cards')
-        .update({ used_amount: novoUsado })
-        .eq('id', cardId);
-
-      if (updateError) throw updateError;
-
-      // 3. Tentar inserir na tabela card_expenses (se existir)
-      try {
-        await supabase
-          .from('card_expenses')
-          .insert({
-            credit_card_id: cardId,
-            description: descricao,
-            amount: valor,
-            date: new Date(data).toISOString(),
-            installments: parcelas,
-            family_id: familyId
-          });
-      } catch (e) {
-        console.log("card_expenses table issue or column missing");
-      }
+      if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['credit_cards'] });
@@ -163,11 +142,11 @@ export default function Cartoes() {
   });
 
   const atualizarGasto = useMutation({
-    mutationFn: async ({ gastoId, cardId, descricao, valor, valorAntigo, data, parcelas }: {
-      gastoId: string; cardId: string; descricao: string; valor: number; valorAntigo: number; data: string; parcelas: number
+    mutationFn: async ({ gastoId, descricao, valor, data, parcelas }: {
+      gastoId: string; descricao: string; valor: number; data: string; parcelas: number
     }) => {
-      // 1. Atualizar o gasto
-      const { error: updateExpenseError } = await supabase
+      // Atualizar o gasto (A trigger no banco atualizará o saldo do cartão)
+      const { error } = await supabase
         .from('card_expenses')
         .update({
           description: descricao,
@@ -177,22 +156,7 @@ export default function Cartoes() {
         })
         .eq('id', gastoId);
 
-      if (updateExpenseError) throw updateExpenseError;
-
-      // 2. Atualizar o usado do cartão (diferença)
-      const { data: card } = await supabase
-        .from('credit_cards')
-        .select('used_amount')
-        .eq('id', cardId)
-        .single();
-
-      const diferenca = valor - valorAntigo;
-      const novoUsado = Number(card?.used_amount || 0) + diferenca;
-
-      await supabase
-        .from('credit_cards')
-        .update({ used_amount: novoUsado })
-        .eq('id', cardId);
+      if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['credit_cards'] });
@@ -206,26 +170,13 @@ export default function Cartoes() {
   });
 
   const excluirGasto = useMutation({
-    mutationFn: async ({ gastoId, cardId, valor }: { gastoId: string; cardId: string; valor: number }) => {
-      const { error: deleteError } = await supabase
+    mutationFn: async (gastoId: string) => {
+      const { error } = await supabase
         .from('card_expenses')
         .delete()
         .eq('id', gastoId);
 
-      if (deleteError) throw deleteError;
-
-      const { data: card } = await supabase
-        .from('credit_cards')
-        .select('used_amount')
-        .eq('id', cardId)
-        .single();
-
-      const novoUsado = Math.max(0, Number(card?.used_amount || 0) - valor);
-
-      await supabase
-        .from('credit_cards')
-        .update({ used_amount: novoUsado })
-        .eq('id', cardId);
+      if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['credit_cards'] });
@@ -239,21 +190,13 @@ export default function Cartoes() {
 
   const pagarFatura = useMutation({
     mutationFn: async (cardId: string) => {
+      // Deletar os gastos limpará o saldo via Trigger
       const { error } = await supabase
-        .from('credit_cards')
-        .update({ used_amount: 0 })
-        .eq('id', cardId);
+        .from('card_expenses')
+        .delete()
+        .eq('credit_card_id', cardId);
 
       if (error) throw error;
-
-      try {
-        await supabase
-          .from('card_expenses')
-          .delete()
-          .eq('credit_card_id', cardId);
-      } catch (e) {
-        console.log("card_expenses table issue");
-      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['credit_cards'] });
@@ -266,40 +209,7 @@ export default function Cartoes() {
     }
   });
 
-  const corrigirSaldo = useMutation({
-    mutationFn: async ({ cardId, valor }: { cardId: string; valor: number }) => {
-      const { data: card } = await supabase
-        .from('credit_cards')
-        .select('used_amount')
-        .eq('id', cardId)
-        .single();
-
-      const novoUsado = Math.max(0, Number(card?.used_amount || 0) - valor);
-
-      const { error } = await supabase
-        .from('credit_cards')
-        .update({ used_amount: novoUsado })
-        .eq('id', cardId);
-
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['credit_cards'] });
-      toast({ title: "Saldo corrigido", description: "O valor foi removido da fatura." });
-    },
-    onError: (error: any) => {
-      toast({ title: "Erro", description: error.message, variant: "destructive" });
-    }
-  });
-
-  const handleExcluirSaldoManual = (valor: number) => {
-    if (confirm(`Deseja remover este saldo anterior de R$ ${valor.toLocaleString('pt-BR')}?`)) {
-      corrigirSaldo.mutate({
-        cardId: cartaoSelecionado.id,
-        valor: valor
-      });
-    }
-  };
+  /* handleExcluirSaldoManual removido pois a correção é automática via BD */
 
   const closeGastoModal = () => {
     setGastoModalOpen(false);
@@ -342,11 +252,7 @@ export default function Cartoes() {
 
   const handleExcluirGasto = (gasto: any) => {
     if (confirm(`Tem certeza que deseja excluir "${gasto.description}"?`)) {
-      excluirGasto.mutate({
-        gastoId: gasto.id,
-        cardId: cartaoSelecionado.id,
-        valor: Number(gasto.amount)
-      });
+      excluirGasto.mutate(gasto.id);
     }
   };
 
@@ -357,10 +263,10 @@ export default function Cartoes() {
     if (gastoParaEditar) {
       atualizarGasto.mutate({
         gastoId: gastoParaEditar.id,
-        cardId: cartaoSelecionado.id,
+        // cardId não é mais necessário na mutation, mas mantemos o contexto se precisar
         descricao: gastoDescricao || "Gasto no cartão",
         valor: parseFloat(gastoValor),
-        valorAntigo: Number(gastoParaEditar.amount),
+        // valorAntigo removed
         data: gastoData,
         parcelas: parseInt(gastoParcela)
       });
@@ -547,7 +453,7 @@ export default function Cartoes() {
                         <CreditCard className="h-6 w-6 text-red-600" />
                       </div>
                       <div>
-                        <p className="text-sm text-red-700 font-medium">Total de Faturas</p>
+                        <p className="text-sm text-red-700 font-medium">Total de Faturas (Todos)</p>
                         <p className="text-2xl font-bold text-red-800">
                           R$ {cartoes.reduce((acc, c) => acc + c.usado, 0).toLocaleString('pt-BR')}
                         </p>
@@ -563,7 +469,7 @@ export default function Cartoes() {
                         <Wallet className="h-6 w-6 text-emerald-600" />
                       </div>
                       <div>
-                        <p className="text-sm text-emerald-700 font-medium">Limite Total</p>
+                        <p className="text-sm text-emerald-700 font-medium">Limite Global</p>
                         <p className="text-2xl font-bold text-emerald-800">
                           R$ {cartoes.reduce((acc, c) => acc + c.limite, 0).toLocaleString('pt-BR')}
                         </p>
@@ -579,7 +485,7 @@ export default function Cartoes() {
                         <Calendar className="h-6 w-6 text-blue-600" />
                       </div>
                       <div>
-                        <p className="text-sm text-blue-700 font-medium">Próximo Vencimento</p>
+                        <p className="text-sm text-blue-700 font-medium">Próximo Vencimento Geral</p>
                         <p className="text-2xl font-bold text-blue-800">Dia {proximoVencimento}</p>
                       </div>
                     </div>
@@ -690,32 +596,7 @@ export default function Cartoes() {
               </div>
             ) : (
               <div className="space-y-3">
-                {/* Diferença de Saldo (Saldo Anterior) */}
-                {diferencaSaldo > 0.01 && (
-                  <div className="flex items-center justify-between p-3 rounded-lg bg-orange-500/10 border border-orange-500/20 group">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <p className="font-medium text-orange-600 dark:text-orange-400">Saldo Anterior / Ajuste</p>
-                      </div>
-                      <p className="text-sm text-muted-foreground">
-                        Sem registro detalhado
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <p className="font-semibold text-destructive">
-                        - R$ {diferencaSaldo.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                      </p>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 hover:bg-destructive/10 hover:text-destructive"
-                        onClick={() => handleExcluirSaldoManual(diferencaSaldo)}
-                      >
-                        <Trash className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                )}
+                {/* Diferença de Saldo (Saldo Anterior) removido pois agora é sincronizado automaticamente */}
 
                 {/* Gastos Normais */}
                 {gastosDoCartao.map((gasto: any) => (

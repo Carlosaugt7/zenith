@@ -11,6 +11,7 @@ import {
   Users,
   Building2,
   ChevronDown,
+  Calendar,
 } from "lucide-react";
 import {
   Sidebar,
@@ -35,6 +36,7 @@ import { useLocation } from "react-router-dom";
 const mainMenuItems = [
   { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard" },
   { icon: Wallet, label: "Contas", href: "/contas" },
+  { icon: Calendar, label: "Despesas Fixas", href: "/gastos-fixos" },
   { icon: ArrowUpDown, label: "Transações", href: "/transacoes" },
   { icon: CreditCard, label: "Cartões", href: "/cartoes" },
   { icon: PiggyBank, label: "Investimentos", href: "/investimentos" },
@@ -84,8 +86,8 @@ export function DashboardSidebar() {
                   <SidebarMenuButton
                     asChild
                     className={`w-full justify-start gap-3 px-3 py-2.5 rounded-lg transition-all ${currentPath === item.href
-                        ? "bg-primary text-primary-foreground shadow-primary"
-                        : "hover:bg-muted text-foreground"
+                      ? "bg-primary text-primary-foreground shadow-primary"
+                      : "hover:bg-muted text-foreground"
                       }`}
                   >
                     <a href={item.href}>

@@ -18,6 +18,7 @@ import Familia from "./pages/Familia";
 import Empresa from "./pages/Empresa";
 import Configuracoes from "./pages/Configuracoes";
 import Admin from "./pages/Admin";
+import GastosFixos from "./pages/GastosFixos";
 import Ajuda from "./pages/Ajuda";
 import NotFound from "./pages/NotFound";
 
@@ -45,6 +46,7 @@ const App = () => (
           <Route path="/empresa" element={<ProtectedRoute><Empresa /></ProtectedRoute>} />
           <Route path="/configuracoes" element={<ProtectedRoute><Configuracoes /></ProtectedRoute>} />
           <Route path="/admin" element={<ProtectedRoute><Admin /></ProtectedRoute>} />
+          <Route path="/gastos-fixos" element={<ProtectedRoute><GastosFixos /></ProtectedRoute>} />
           <Route path="/ajuda" element={<ProtectedRoute><Ajuda /></ProtectedRoute>} />
 
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

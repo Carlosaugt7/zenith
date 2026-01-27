@@ -8,7 +8,12 @@ import { FinancialGoals } from "@/components/dashboard/FinancialGoals";
 import { QuickActions } from "@/components/dashboard/QuickActions";
 import { SidebarProvider } from "@/components/ui/sidebar";
 
+import { useGenerateMonthlyBills } from "@/hooks/useGenerateMonthlyBills";
+
 const Dashboard = () => {
+  // Ensure monthly bills are generated when visiting dashboard
+  useGenerateMonthlyBills();
+
   return (
     <SidebarProvider>
       <div className="min-h-screen flex w-full bg-background">
