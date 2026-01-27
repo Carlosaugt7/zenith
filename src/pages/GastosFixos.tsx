@@ -117,6 +117,26 @@ export default function GastosFixos() {
                                 </Button>
                             </div>
 
+                            {/* Resumo de Total */}
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                                <Card className="bg-gradient-to-br from-violet-600 to-indigo-600 border-none shadow-lg text-white relative overflow-hidden">
+                                    <div className="absolute top-0 right-0 p-4 opacity-10">
+                                        <DollarSign className="h-24 w-24" />
+                                    </div>
+                                    <CardHeader className="pb-2 relative z-10">
+                                        <CardTitle className="text-white/80 text-sm font-medium uppercase tracking-wider">Custo Fixo Mensal</CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="relative z-10">
+                                        <div className="text-3xl font-bold mb-1">
+                                            {formatCurrency(despesas.filter((d: any) => d.active).reduce((acc: number, curr: any) => acc + Number(curr.amount), 0))}
+                                        </div>
+                                        <p className="text-white/60 text-xs">
+                                            Baseado em {despesas.filter((d: any) => d.active).length} despesas ativas
+                                        </p>
+                                    </CardContent>
+                                </Card>
+                            </div>
+
                             {/* Lista */}
                             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                                 {isLoading ? (

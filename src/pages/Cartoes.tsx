@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
@@ -97,8 +97,16 @@ export default function Cartoes() {
       }
       return data || [];
     },
-    enabled: !!cartaoSelecionado?.id && verFaturaOpen
+    enabled: !!cartaoSelecionado?.id && verFaturaOpen,
+    staleTime: 0 // Always fetch fresh data for expenses
   });
+
+  // Effect to refresh card data when invoice modal opens to ensure trigger updates are reflected
+  useEffect(() => {
+    if (verFaturaOpen) {
+      queryClient.invalidateQueries({ queryKey: ['credit_cards'] });
+    }
+  }, [verFaturaOpen, queryClient]);
 
   const deleteCard = useMutation({
     mutationFn: async (id: string) => {

@@ -45,22 +45,18 @@ export function BalanceCards() {
         .gte('date', startOfMonth)
         .lte('date', endOfMonth);
 
-      // 4. Fetch card expenses for current month
-      // Note: We need to handle the potential case where card_expenses table doesn't exist yet gracefully if possible, 
-      // but since we created it in a previous step, we'll assume it exists.
+      // 4. Fetch total credit card outstanding balance (used_amount)
       let cardExpensesSum = 0;
       try {
-        const { data: cardExpenses } = await supabase
-          .from('card_expenses')
-          .select('amount')
-          .gte('date', startOfMonth)
-          .lte('date', endOfMonth);
+        const { data: creditCards } = await supabase
+          .from('credit_cards')
+          .select('used_amount');
 
-        if (cardExpenses) {
-          cardExpensesSum = cardExpenses.reduce((acc, curr) => acc + Number(curr.amount), 0);
+        if (creditCards) {
+          cardExpensesSum = creditCards.reduce((acc, curr) => acc + Number(curr.used_amount || 0), 0);
         }
       } catch (error) {
-        console.log("Card expenses table or data unavailable");
+        console.log("Error fetching credit cards:", error);
       }
 
       // 5. Calculate Metrics
@@ -120,7 +116,7 @@ export function BalanceCards() {
       shadowClass: "hover:shadow-lg",
     },
     {
-      title: "Despesas de Cartão",
+      title: "Faturas (Total)",
       value: (dashboardData?.cardExpensesSum || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
       change: "Crédito",
       trend: "down",
