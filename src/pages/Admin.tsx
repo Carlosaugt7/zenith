@@ -344,7 +344,9 @@ export default function Admin() {
                                                         </TableCell>
                                                         <TableCell>
                                                             <Badge variant="outline">
-                                                                {user.plan || 'free'}
+                                                                {user.plan === 'family' ? 'Família' :
+                                                                    user.plan === 'business' ? 'Empresarial' :
+                                                                        user.plan === 'free' ? 'Grátis' : user.plan || 'N/A'}
                                                             </Badge>
                                                         </TableCell>
                                                         <TableCell>
@@ -457,10 +459,9 @@ export default function Admin() {
                                     <SelectValue placeholder="Selecione o plano" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="free">Grátis</SelectItem>
-                                    <SelectItem value="basic">Básico</SelectItem>
-                                    <SelectItem value="pro">Pro</SelectItem>
-                                    <SelectItem value="enterprise">Enterprise</SelectItem>
+                                    <SelectItem value="free">Grátis (30 dias)</SelectItem>
+                                    <SelectItem value="family">Família (R$ 29/mês)</SelectItem>
+                                    <SelectItem value="business">Empresarial (R$ 99/mês)</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>

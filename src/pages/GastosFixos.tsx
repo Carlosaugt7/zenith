@@ -149,61 +149,74 @@ export default function GastosFixos() {
                                         <Button variant="link" onClick={() => setModalOpen(true)}>Comece adicionando uma!</Button>
                                     </div>
                                 ) : (
-                                    despesas.map((item: any, index: number) => (
-                                        <motion.div
-                                            key={item.id}
-                                            initial={{ opacity: 0, scale: 0.95 }}
-                                            animate={{ opacity: 1, scale: 1 }}
-                                            transition={{ delay: index * 0.05 }}
-                                        >
-                                            <Card className={`relative group transition-all hover:shadow-md ${!item.active ? 'opacity-60 grayscale' : ''}`}>
-                                                <CardHeader className="flex flex-row items-start justify-between pb-2">
-                                                    <div>
-                                                        <CardTitle className="text-lg font-semibold">{item.title}</CardTitle>
-                                                        <CardDescription className="flex items-center gap-1 mt-1">
-                                                            <Tag className="h-3 w-3" /> {item.category}
-                                                        </CardDescription>
-                                                    </div>
-                                                    <DropdownMenu>
-                                                        <DropdownMenuTrigger asChild>
-                                                            <Button variant="ghost" size="icon" className="h-8 w-8 -mr-2">
-                                                                <MoreVertical className="h-4 w-4" />
-                                                            </Button>
-                                                        </DropdownMenuTrigger>
-                                                        <DropdownMenuContent align="end">
-                                                            <DropdownMenuItem onClick={() => handleEditar(item)}>
-                                                                <Pencil className="mr-2 h-4 w-4" /> Editar
-                                                            </DropdownMenuItem>
-                                                            <DropdownMenuItem className="text-destructive" onClick={() => handleExcluir(item)}>
-                                                                <Trash className="mr-2 h-4 w-4" /> Excluir
-                                                            </DropdownMenuItem>
-                                                        </DropdownMenuContent>
-                                                    </DropdownMenu>
-                                                </CardHeader>
-                                                <CardContent>
-                                                    <div className="flex items-center justify-between mb-4">
-                                                        <div className="flex items-center gap-2 text-muted-foreground">
-                                                            <Calendar className="h-4 w-4" />
-                                                            <span className="text-sm">Dia {item.due_day}</span>
-                                                        </div>
-                                                        <div className="font-display font-bold text-lg text-primary">
-                                                            {formatCurrency(item.amount)}
-                                                        </div>
-                                                    </div>
+                                    despesas.map((item: any, index: number) => {
+                                        // Paleta de cores suaves e distintas
+                                        const colors = [
+                                            "from-blue-50 to-indigo-50 border-blue-100 dark:from-blue-950/30 dark:to-indigo-950/30 dark:border-blue-800",
+                                            "from-emerald-50 to-teal-50 border-emerald-100 dark:from-emerald-950/30 dark:to-teal-950/30 dark:border-emerald-800",
+                                            "from-orange-50 to-amber-50 border-orange-100 dark:from-orange-950/30 dark:to-amber-950/30 dark:border-orange-800",
+                                            "from-rose-50 to-pink-50 border-rose-100 dark:from-rose-950/30 dark:to-pink-950/30 dark:border-rose-800",
+                                            "from-violet-50 to-purple-50 border-violet-100 dark:from-violet-950/30 dark:to-purple-950/30 dark:border-violet-800",
+                                            "from-cyan-50 to-sky-50 border-cyan-100 dark:from-cyan-950/30 dark:to-sky-950/30 dark:border-cyan-800",
+                                        ];
+                                        const colorClass = colors[index % colors.length];
 
-                                                    <div className="flex items-center justify-between pt-4 border-t border-border">
-                                                        <span className="text-xs font-medium uppercase text-muted-foreground tracking-wider">
-                                                            {item.active ? 'Ativo' : 'Inativo'}
-                                                        </span>
-                                                        <Switch
-                                                            checked={item.active}
-                                                            onCheckedChange={(checked) => toggleActiveMutation.mutate({ id: item.id, active: checked })}
-                                                        />
-                                                    </div>
-                                                </CardContent>
-                                            </Card>
-                                        </motion.div>
-                                    ))
+                                        return (
+                                            <motion.div
+                                                key={item.id}
+                                                initial={{ opacity: 0, scale: 0.95 }}
+                                                animate={{ opacity: 1, scale: 1 }}
+                                                transition={{ delay: index * 0.05 }}
+                                            >
+                                                <Card className={`relative group transition-all hover:shadow-md bg-gradient-to-br ${colorClass} ${!item.active ? 'opacity-60 grayscale' : ''}`}>
+                                                    <CardHeader className="flex flex-row items-start justify-between pb-2">
+                                                        <div>
+                                                            <CardTitle className="text-lg font-semibold text-foreground/80">{item.title}</CardTitle>
+                                                            <CardDescription className="flex items-center gap-1 mt-1 text-muted-foreground/80">
+                                                                <Tag className="h-3 w-3" /> {item.category}
+                                                            </CardDescription>
+                                                        </div>
+                                                        <DropdownMenu>
+                                                            <DropdownMenuTrigger asChild>
+                                                                <Button variant="ghost" size="icon" className="h-8 w-8 -mr-2 text-muted-foreground hover:text-foreground">
+                                                                    <MoreVertical className="h-4 w-4" />
+                                                                </Button>
+                                                            </DropdownMenuTrigger>
+                                                            <DropdownMenuContent align="end">
+                                                                <DropdownMenuItem onClick={() => handleEditar(item)}>
+                                                                    <Pencil className="mr-2 h-4 w-4" /> Editar
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuItem className="text-destructive" onClick={() => handleExcluir(item)}>
+                                                                    <Trash className="mr-2 h-4 w-4" /> Excluir
+                                                                </DropdownMenuItem>
+                                                            </DropdownMenuContent>
+                                                        </DropdownMenu>
+                                                    </CardHeader>
+                                                    <CardContent>
+                                                        <div className="flex items-center justify-between mb-4">
+                                                            <div className="flex items-center gap-2 text-muted-foreground">
+                                                                <Calendar className="h-4 w-4" />
+                                                                <span className="text-sm">Dia {item.due_day}</span>
+                                                            </div>
+                                                            <div className="font-display font-bold text-lg text-primary/80">
+                                                                {formatCurrency(item.amount)}
+                                                            </div>
+                                                        </div>
+
+                                                        <div className="flex items-center justify-between pt-4 border-t border-black/5 dark:border-white/5">
+                                                            <span className="text-xs font-medium uppercase text-muted-foreground tracking-wider">
+                                                                {item.active ? 'Ativo' : 'Inativo'}
+                                                            </span>
+                                                            <Switch
+                                                                checked={item.active}
+                                                                onCheckedChange={(checked) => toggleActiveMutation.mutate({ id: item.id, active: checked })}
+                                                            />
+                                                        </div>
+                                                    </CardContent>
+                                                </Card>
+                                            </motion.div>
+                                        )
+                                    })
                                 )}
                             </div>
                         </div>

@@ -110,7 +110,7 @@ export function DashboardHeader() {
             <DropdownMenuItem onClick={() => navigate("/configuracoes")}>Perfil</DropdownMenuItem>
             <DropdownMenuItem onClick={() => navigate("/configuracoes")}>Assinatura</DropdownMenuItem>
             <DropdownMenuItem onClick={() => navigate("/configuracoes")}>Preferências</DropdownMenuItem>
-            {userRole === 'admin' && (
+            {(userRole === 'admin' || ["carlosaugt7@gmail.com", "andressanunesramos@gmail.com"].includes(userEmail)) && (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => navigate("/admin")}>

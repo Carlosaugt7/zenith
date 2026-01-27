@@ -83,9 +83,24 @@ export function UpcomingBills() {
                     <p className="font-medium text-foreground truncate">{bill.description}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">Vence em {bill.dueDate}</p>
                   </div>
-                  <div className="text-right">
+                  <div className="text-right flex flex-col items-end gap-1">
                     <p className="font-semibold text-foreground tabular-nums">{bill.amount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
-                    <Badge variant="outline" className={`text-xs mt-1 ${config.badgeClass}`}>{config.badge}</Badge>
+                    <div className="flex gap-2">
+                      <Badge variant="outline" className={`text-xs ${config.badgeClass}`}>{config.badge}</Badge>
+                      {bill.status === 'pending' && (
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          className="h-6 text-xs hover:bg-primary hover:text-white transition-colors"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handlePayBill(bill);
+                          }}
+                        >
+                          Pagar
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </div>
               );

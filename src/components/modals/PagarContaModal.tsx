@@ -67,7 +67,8 @@ export function PagarContaModal({ open, onOpenChange, bill }: PagarContaModalPro
 
             if (txError) throw txError;
 
-            // 3. Atualizar Saldo da Conta
+            // 3. Atualizar Saldo da Conta (Removido pois a trigger 'on_transaction_change' já faz isso ao inserir na tabela transactions)
+            /*
             const account = accounts.find(a => a.id === values.accountId);
             if (account) {
                 const newBalance = Number(account.balance) - Number(bill.amount);
@@ -78,6 +79,7 @@ export function PagarContaModal({ open, onOpenChange, bill }: PagarContaModalPro
 
                 if (accError) throw accError;
             }
+            */
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['bills'] });
