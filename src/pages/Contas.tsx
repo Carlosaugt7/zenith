@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
+import { MobileBottomNav } from "@/components/navigation/MobileBottomNav";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Plus, Building2, Landmark, PiggyBank, TrendingUp, MoreVertical, Wallet, Pencil, Trash } from "lucide-react";
@@ -123,16 +124,16 @@ export default function Contas() {
         <DashboardSidebar />
         <div className="flex-1 flex flex-col">
           <DashboardHeader />
-          <main className="flex-1 p-6 overflow-auto">
-            <div className="max-w-7xl mx-auto space-y-6">
+          <main className="flex-1 p-4 md:p-6 overflow-auto pb-nav">
+            <div className="max-w-7xl mx-auto space-y-4 md:space-y-6">
               {/* Header */}
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h1 className="text-2xl font-display font-bold text-foreground">Contas</h1>
-                  <p className="text-muted-foreground">Gerencie suas contas bancárias e carteiras</p>
+                  <h1 className="text-xl md:text-2xl font-display font-bold text-foreground">Contas</h1>
+                  <p className="text-sm md:text-base text-muted-foreground">Gerencie suas contas bancárias e carteiras</p>
                 </div>
                 <Button
-                  className="gradient-primary text-primary-foreground shadow-primary"
+                  className="gradient-primary text-primary-foreground shadow-primary w-full sm:w-auto touch-manipulation"
                   onClick={() => {
                     setContaParaEditar(null);
                     setNovaContaOpen(true);
@@ -145,14 +146,14 @@ export default function Contas() {
 
               {/* Saldo Total */}
               <Card className="bg-gradient-to-r from-emerald-50 to-teal-50 border-emerald-100 shadow-sm">
-                <CardContent className="p-6">
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-xl bg-emerald-100 flex items-center justify-center">
-                      <Landmark className="h-6 w-6 text-emerald-600" />
+                <CardContent className="p-4 md:p-6">
+                  <div className="flex items-center gap-3 md:gap-4">
+                    <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                      <Landmark className="h-5 w-5 md:h-6 md:w-6 text-emerald-600" />
                     </div>
                     <div>
-                      <p className="text-sm text-emerald-800 font-medium mb-1">Saldo Total em Contas</p>
-                      <p className="text-3xl font-display font-bold text-emerald-900">
+                      <p className="text-xs md:text-sm text-emerald-800 font-medium mb-0.5 md:mb-1">Saldo Total em Contas</p>
+                      <p className="text-2xl md:text-3xl font-display font-bold text-emerald-900">
                         {formatCurrency(totalSaldo)}
                       </p>
                     </div>
@@ -161,7 +162,7 @@ export default function Contas() {
               </Card>
 
               {/* Lista de Contas */}
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-3 md:gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                 {contas.map((conta, index) => {
                   const colorScheme = accountColors[index % accountColors.length];
                   return (
@@ -172,23 +173,23 @@ export default function Contas() {
                       transition={{ delay: index * 0.1 }}
                     >
                       <Card
-                        className={`border bg-gradient-to-br ${colorScheme.bg} ${colorScheme.border} relative group shadow-sm hover:shadow-lg transition-all duration-300 hover:-translate-y-1 cursor-pointer`}
+                        className={`border bg-gradient-to-br ${colorScheme.bg} ${colorScheme.border} relative group shadow-sm hover:shadow-lg transition-all duration-300 hover:-translate-y-1 active:scale-[0.98] cursor-pointer touch-manipulation`}
                         onClick={() => handleVerDetalhes(conta)}
                       >
-                        <CardContent className="p-6">
+                        <CardContent className="p-4 md:p-6">
                           <div className="flex items-start justify-between">
-                            <div className="flex items-center gap-3">
-                              <div className={`w-12 h-12 rounded-xl ${colorScheme.iconBg} flex items-center justify-center`}>
-                                <conta.icon className={`h-6 w-6 ${colorScheme.icon}`} />
+                            <div className="flex items-center gap-2.5 md:gap-3 min-w-0 flex-1">
+                              <div className={`w-10 h-10 md:w-12 md:h-12 rounded-xl ${colorScheme.iconBg} flex items-center justify-center flex-shrink-0`}>
+                                <conta.icon className={`h-5 w-5 md:h-6 md:w-6 ${colorScheme.icon}`} />
                               </div>
-                              <div>
-                                <h3 className="font-semibold text-foreground">{conta.nome}</h3>
-                                <p className="text-sm text-muted-foreground uppercase text-[10px] tracking-wider font-bold opacity-75">{conta.tipo}</p>
+                              <div className="min-w-0 flex-1">
+                                <h3 className="font-semibold text-foreground text-sm md:text-base truncate">{conta.nome}</h3>
+                                <p className="text-muted-foreground uppercase text-[9px] md:text-[10px] tracking-wider font-bold opacity-75 truncate">{conta.tipo}</p>
                               </div>
                             </div>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-white/50">
+                                <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-white/50 flex-shrink-0 touch-manipulation">
                                   <MoreVertical className="h-4 w-4" />
                                 </Button>
                               </DropdownMenuTrigger>
@@ -210,9 +211,9 @@ export default function Contas() {
                               </DropdownMenuContent>
                             </DropdownMenu>
                           </div>
-                          <div className="mt-6">
-                            <p className="text-xs text-muted-foreground font-medium mb-1 opacity-80">Saldo atual</p>
-                            <p className={`text-2xl font-bold ${conta.saldo < 0 ? 'text-destructive' : 'text-foreground'}`}>
+                          <div className="mt-4 md:mt-6">
+                            <p className="text-[10px] md:text-xs text-muted-foreground font-medium mb-0.5 md:mb-1 opacity-80">Saldo atual</p>
+                            <p className={`text-xl md:text-2xl font-bold ${conta.saldo < 0 ? 'text-destructive' : 'text-foreground'}`}>
                               {formatCurrency(conta.saldo)}
                             </p>
                           </div>
@@ -226,6 +227,9 @@ export default function Contas() {
           </main>
         </div>
       </div>
+
+      {/* Mobile Bottom Navigation */}
+      <MobileBottomNav />
 
       <NovaContaModal
         open={novaContaOpen}

@@ -43,18 +43,18 @@ export function QuickActions() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.3, duration: 0.5 }}
-        className="flex flex-wrap gap-2"
+        className="flex gap-2 overflow-x-auto scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0 pb-1 scroll-snap-x"
       >
         {actions.map((action) => (
           <Button
             key={action.label}
             variant="outline"
             size="sm"
-            className={`gap-2 rounded-full border ${variantStyles[action.variant]}`}
+            className={`gap-1.5 md:gap-2 rounded-full border min-h-[40px] px-3 md:px-4 whitespace-nowrap touch-manipulation active:scale-95 transition-all scroll-snap-item ${variantStyles[action.variant]}`}
             onClick={() => handleAction(action.tipo)}
           >
-            <action.icon className="h-4 w-4" />
-            <span className="hidden sm:inline">{action.label}</span>
+            <action.icon className="h-4 w-4 flex-shrink-0" />
+            <span className="text-xs md:text-sm">{action.label}</span>
           </Button>
         ))}
       </motion.div>

@@ -139,31 +139,31 @@ export function BalanceCards() {
       variants={containerVariants}
       initial="hidden"
       animate="visible"
-      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+      className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4"
     >
       {balanceData.map((item, index) => (
-        <motion.div key={item.title} variants={itemVariants}>
-          <Card className={`overflow-hidden transition-all duration-300 hover:-translate-y-1 ${item.shadowClass}`}>
-            <CardContent className="p-5">
-              <div className="flex items-start justify-between mb-4">
-                <div className={`p-3 rounded-xl ${item.gradient}`}>
-                  <item.icon className="h-5 w-5 text-primary-foreground" />
+        <motion.div key={item.title} variants={itemVariants} className={index === 0 ? 'col-span-2 sm:col-span-1' : ''}>
+          <Card className={`overflow-hidden transition-all duration-300 hover:-translate-y-1 active:scale-[0.98] touch-manipulation ${item.shadowClass}`}>
+            <CardContent className="p-3 md:p-5">
+              <div className="flex items-start justify-between mb-2 md:mb-4">
+                <div className={`p-2 md:p-3 rounded-lg md:rounded-xl ${item.gradient}`}>
+                  <item.icon className="h-4 w-4 md:h-5 md:w-5 text-primary-foreground" />
                 </div>
                 <div
-                  className={`flex items-center gap-1 text-sm font-medium ${item.trend === "up" ? "text-success" : "text-destructive"
+                  className={`flex items-center gap-0.5 md:gap-1 text-[10px] md:text-sm font-medium ${item.trend === "up" ? "text-success" : "text-destructive"
                     }`}
                 >
                   {item.trend === "up" ? (
-                    <ArrowUpRight className="h-4 w-4" />
+                    <ArrowUpRight className="h-3 w-3 md:h-4 md:w-4" />
                   ) : (
-                    <ArrowDownRight className="h-4 w-4" />
+                    <ArrowDownRight className="h-3 w-3 md:h-4 md:w-4" />
                   )}
-                  <span>{item.change}</span>
+                  <span className="hidden sm:inline">{item.change}</span>
                 </div>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground mb-1">{item.title}</p>
-                <p className="text-2xl font-display font-bold text-foreground">{item.value}</p>
+                <p className="text-[10px] md:text-sm text-muted-foreground mb-0.5 md:mb-1 truncate">{item.title}</p>
+                <p className="text-base md:text-2xl font-display font-bold text-foreground truncate">{item.value}</p>
               </div>
             </CardContent>
           </Card>

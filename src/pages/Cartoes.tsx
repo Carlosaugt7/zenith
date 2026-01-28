@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
+import { MobileBottomNav } from "@/components/navigation/MobileBottomNav";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -315,16 +316,16 @@ export default function Cartoes() {
         <DashboardSidebar />
         <div className="flex-1 flex flex-col">
           <DashboardHeader />
-          <main className="flex-1 p-6 overflow-auto">
-            <div className="max-w-7xl mx-auto space-y-6">
+          <main className="flex-1 p-4 md:p-6 overflow-auto pb-nav">
+            <div className="max-w-7xl mx-auto space-y-4 md:space-y-6">
               {/* Header */}
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h1 className="text-2xl font-display font-bold text-foreground">Cartões</h1>
-                  <p className="text-muted-foreground">Gerencie seus cartões de crédito</p>
+                  <h1 className="text-xl md:text-2xl font-display font-bold text-foreground">Cartões</h1>
+                  <p className="text-sm md:text-base text-muted-foreground">Gerencie seus cartões de crédito</p>
                 </div>
                 <Button
-                  className="gradient-primary text-primary-foreground shadow-primary"
+                  className="gradient-primary text-primary-foreground shadow-primary w-full sm:w-auto touch-manipulation"
                   onClick={() => {
                     setCartaoParaEditar(null);
                     setNovoCartaoOpen(true);
@@ -338,17 +339,17 @@ export default function Cartoes() {
               {/* Cards */}
               {cartoes.length === 0 ? (
                 <Card>
-                  <CardContent className="p-8 text-center">
-                    <CreditCard className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+                  <CardContent className="p-6 md:p-8 text-center">
+                    <CreditCard className="h-10 w-10 md:h-12 md:w-12 mx-auto mb-4 text-muted-foreground" />
                     <p className="text-muted-foreground mb-4">Nenhum cartão cadastrado</p>
-                    <Button onClick={() => setNovoCartaoOpen(true)}>
+                    <Button onClick={() => setNovoCartaoOpen(true)} className="touch-manipulation">
                       <Plus className="h-4 w-4 mr-2" />
                       Adicionar Cartão
                     </Button>
                   </CardContent>
                 </Card>
               ) : (
-                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-4 md:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                   {cartoes.map((cartao, index) => {
                     const colors = cardColorPalette[index % cardColorPalette.length];
                     // Usar a cor do banco se definida, senão usar a paleta rotativa baseada no índice
@@ -362,12 +363,12 @@ export default function Cartoes() {
                         transition={{ delay: index * 0.1 }}
                       >
                         {/* Visual Card */}
-                        <div className={`bg-gradient-to-br ${bgGradient} rounded-2xl p-6 text-white mb-4 shadow-lg group relative hover:shadow-xl transition-all duration-300 hover:-translate-y-1`}>
-                          <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
+                        <div className={`bg-gradient-to-br ${bgGradient} rounded-2xl p-4 md:p-6 text-white mb-3 md:mb-4 shadow-lg group relative hover:shadow-xl transition-all duration-300 hover:-translate-y-1 active:scale-[0.98] touch-manipulation`}>
+                          <div className="absolute top-3 md:top-4 right-3 md:right-4 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
                             <Button
                               size="icon"
                               variant="ghost"
-                              className="h-8 w-8 text-white hover:bg-white/20 hover:text-white"
+                              className="h-8 w-8 text-white hover:bg-white/20 hover:text-white touch-manipulation"
                               onClick={() => handleEditarCartao(cartao)}
                             >
                               <Pencil className="h-4 w-4" />
@@ -375,35 +376,35 @@ export default function Cartoes() {
                             <Button
                               size="icon"
                               variant="ghost"
-                              className="h-8 w-8 text-white hover:bg-white/20 hover:text-white"
+                              className="h-8 w-8 text-white hover:bg-white/20 hover:text-white touch-manipulation"
                               onClick={() => handleExcluirCartao(cartao.id, cartao.nome)}
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           </div>
-                          <div className="flex justify-between items-start mb-8">
+                          <div className="flex justify-between items-start mb-6 md:mb-8">
                             <div>
-                              <p className="text-white/80 text-sm font-medium">Cartão de Crédito</p>
-                              <p className="font-bold text-lg tracking-wide">{cartao.nome}</p>
+                              <p className="text-white/80 text-xs md:text-sm font-medium">Cartão de Crédito</p>
+                              <p className="font-bold text-base md:text-lg tracking-wide">{cartao.nome}</p>
                             </div>
-                            <div className="p-2 bg-white/10 rounded-lg backdrop-blur-sm">
+                            <div className="p-2 bg-white/10 rounded-lg backdrop-blur-sm hidden sm:block">
                               <CreditCard className="h-6 w-6 text-white" />
                             </div>
                           </div>
-                          <p className="text-xl tracking-[0.15em] mb-6 font-mono opacity-90">{cartao.numero}</p>
-                          <div className="flex justify-between items-end">
+                          <p className="text-lg md:text-xl tracking-[0.15em] mb-4 md:mb-6 font-mono opacity-90">{cartao.numero}</p>
+                          <div className="flex justify-between items-end gap-2">
                             <div>
-                              <p className="text-white/60 text-xs uppercase tracking-wider mb-1">Vencimento</p>
-                              <p className="font-medium">Dia {cartao.vencimento}</p>
+                              <p className="text-white/60 text-[10px] md:text-xs uppercase tracking-wider mb-0.5 md:mb-1">Vencimento</p>
+                              <p className="font-medium text-sm md:text-base">Dia {cartao.vencimento}</p>
                             </div>
                             <Button
                               size="sm"
                               variant="secondary"
-                              className="bg-white/20 hover:bg-white/30 text-white border-0 backdrop-blur-sm"
+                              className="bg-white/20 hover:bg-white/30 text-white border-0 backdrop-blur-sm touch-manipulation text-xs md:text-sm"
                               onClick={() => handleAbrirNovoGasto(cartao)}
                             >
-                              <ShoppingCart className="h-4 w-4 mr-1" />
-                              Novo Gasto
+                              <ShoppingCart className="h-3.5 w-3.5 md:h-4 md:w-4 mr-1" />
+                              <span className="hidden xs:inline">Novo </span>Gasto
                             </Button>
                           </div>
                         </div>
@@ -452,17 +453,17 @@ export default function Cartoes() {
                 </div>
               )}
 
-              {/* Resumo */}
-              <div className="grid gap-4 md:grid-cols-3 mt-6">
-                <Card className="bg-gradient-to-br from-red-50 to-pink-50 border-red-100 shadow-sm">
-                  <CardContent className="p-6">
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-xl bg-red-100 flex items-center justify-center">
-                        <CreditCard className="h-6 w-6 text-red-600" />
+              {/* Resumo - Horizontal scrollable on mobile */}
+              <div className="flex md:grid gap-3 md:gap-4 md:grid-cols-3 mt-4 md:mt-6 overflow-x-auto scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0 scroll-snap-x">
+                <Card className="bg-gradient-to-br from-red-50 to-pink-50 border-red-100 shadow-sm min-w-[260px] md:min-w-0 scroll-snap-item">
+                  <CardContent className="p-4 md:p-6">
+                    <div className="flex items-center gap-3 md:gap-4">
+                      <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-red-100 flex items-center justify-center flex-shrink-0">
+                        <CreditCard className="h-5 w-5 md:h-6 md:w-6 text-red-600" />
                       </div>
-                      <div>
-                        <p className="text-sm text-red-700 font-medium">Total de Faturas (Todos)</p>
-                        <p className="text-2xl font-bold text-red-800">
+                      <div className="min-w-0">
+                        <p className="text-xs md:text-sm text-red-700 font-medium truncate">Total Faturas</p>
+                        <p className="text-xl md:text-2xl font-bold text-red-800">
                           R$ {cartoes.reduce((acc, c) => acc + c.usado, 0).toLocaleString('pt-BR')}
                         </p>
                       </div>
@@ -470,15 +471,15 @@ export default function Cartoes() {
                   </CardContent>
                 </Card>
 
-                <Card className="bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-100 shadow-sm">
-                  <CardContent className="p-6">
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-xl bg-emerald-100 flex items-center justify-center">
-                        <Wallet className="h-6 w-6 text-emerald-600" />
+                <Card className="bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-100 shadow-sm min-w-[260px] md:min-w-0 scroll-snap-item">
+                  <CardContent className="p-4 md:p-6">
+                    <div className="flex items-center gap-3 md:gap-4">
+                      <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                        <Wallet className="h-5 w-5 md:h-6 md:w-6 text-emerald-600" />
                       </div>
-                      <div>
-                        <p className="text-sm text-emerald-700 font-medium">Limite Global</p>
-                        <p className="text-2xl font-bold text-emerald-800">
+                      <div className="min-w-0">
+                        <p className="text-xs md:text-sm text-emerald-700 font-medium truncate">Limite Global</p>
+                        <p className="text-xl md:text-2xl font-bold text-emerald-800">
                           R$ {cartoes.reduce((acc, c) => acc + c.limite, 0).toLocaleString('pt-BR')}
                         </p>
                       </div>
@@ -486,15 +487,15 @@ export default function Cartoes() {
                   </CardContent>
                 </Card>
 
-                <Card className="bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-100 shadow-sm">
-                  <CardContent className="p-6">
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center">
-                        <Calendar className="h-6 w-6 text-blue-600" />
+                <Card className="bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-100 shadow-sm min-w-[260px] md:min-w-0 scroll-snap-item">
+                  <CardContent className="p-4 md:p-6">
+                    <div className="flex items-center gap-3 md:gap-4">
+                      <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-blue-100 flex items-center justify-center flex-shrink-0">
+                        <Calendar className="h-5 w-5 md:h-6 md:w-6 text-blue-600" />
                       </div>
-                      <div>
-                        <p className="text-sm text-blue-700 font-medium">Próximo Vencimento Geral</p>
-                        <p className="text-2xl font-bold text-blue-800">Dia {proximoVencimento}</p>
+                      <div className="min-w-0">
+                        <p className="text-xs md:text-sm text-blue-700 font-medium truncate">Próximo Venc.</p>
+                        <p className="text-xl md:text-2xl font-bold text-blue-800">Dia {proximoVencimento}</p>
                       </div>
                     </div>
                   </CardContent>
@@ -504,6 +505,9 @@ export default function Cartoes() {
           </main>
         </div>
       </div>
+
+      {/* Mobile Bottom Navigation */}
+      <MobileBottomNav />
 
       {/* Modal Novo/Editar Cartão */}
       <NovoCartaoModal

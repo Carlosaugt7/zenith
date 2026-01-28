@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
+import { MobileBottomNav } from "@/components/navigation/MobileBottomNav";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -131,16 +132,16 @@ export default function Transacoes() {
         <DashboardSidebar />
         <div className="flex-1 flex flex-col">
           <DashboardHeader />
-          <main className="flex-1 p-6 overflow-auto">
-            <div className="max-w-7xl mx-auto space-y-6">
+          <main className="flex-1 p-4 md:p-6 overflow-auto pb-nav">
+            <div className="max-w-7xl mx-auto space-y-4 md:space-y-6">
               {/* Header */}
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h1 className="text-2xl font-display font-bold text-foreground">Transações</h1>
-                  <p className="text-muted-foreground">Visualize e gerencie suas movimentações</p>
+                  <h1 className="text-xl md:text-2xl font-display font-bold text-foreground">Transações</h1>
+                  <p className="text-sm md:text-base text-muted-foreground">Visualize e gerencie suas movimentações</p>
                 </div>
                 <Button
-                  className="gradient-primary text-primary-foreground shadow-primary"
+                  className="gradient-primary text-primary-foreground shadow-primary w-full sm:w-auto touch-manipulation"
                   onClick={() => setNovaTransacaoOpen(true)}
                 >
                   <Plus className="h-4 w-4 mr-2" />
@@ -150,8 +151,8 @@ export default function Transacoes() {
 
               {/* Filtros */}
               <Card>
-                <CardContent className="p-4">
-                  <div className="flex flex-col sm:flex-row gap-4">
+                <CardContent className="p-3 md:p-4">
+                  <div className="flex flex-col sm:flex-row gap-2 md:gap-4">
                     <div className="relative flex-1">
                       <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                       <Input
@@ -161,14 +162,16 @@ export default function Transacoes() {
                         onChange={(e) => setBusca(e.target.value)}
                       />
                     </div>
-                    <Button variant="outline" onClick={() => setFiltroOpen(true)}>
-                      <Filter className="h-4 w-4 mr-2" />
-                      Filtros
-                    </Button>
-                    <Button variant="outline" onClick={() => setExportarOpen(true)}>
-                      <Download className="h-4 w-4 mr-2" />
-                      Exportar
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button variant="outline" onClick={() => setFiltroOpen(true)} className="flex-1 sm:flex-none touch-manipulation">
+                        <Filter className="h-4 w-4 sm:mr-2" />
+                        <span className="hidden sm:inline">Filtros</span>
+                      </Button>
+                      <Button variant="outline" onClick={() => setExportarOpen(true)} className="flex-1 sm:flex-none touch-manipulation">
+                        <Download className="h-4 w-4 sm:mr-2" />
+                        <span className="hidden sm:inline">Exportar</span>
+                      </Button>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -191,34 +194,34 @@ export default function Transacoes() {
                           initial={{ opacity: 0, x: -20 }}
                           animate={{ opacity: 1, x: 0 }}
                           transition={{ delay: index * 0.05 }}
-                          className="flex items-center justify-between p-4 rounded-lg bg-muted/50 hover:bg-muted transition-colors group"
+                          className="flex items-center justify-between p-3 md:p-4 rounded-lg bg-muted/50 hover:bg-muted transition-colors group active:scale-[0.99] touch-manipulation"
                         >
-                          <div className="flex items-center gap-4">
-                            <div className={`w-10 h-10 rounded-full flex items-center justify-center ${transacao.tipo === 'entrada' ? 'bg-success/20 text-success' : 'bg-destructive/20 text-destructive'
+                          <div className="flex items-center gap-3 md:gap-4 min-w-0 flex-1">
+                            <div className={`w-9 h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center flex-shrink-0 ${transacao.tipo === 'entrada' ? 'bg-success/20 text-success' : 'bg-destructive/20 text-destructive'
                               }`}>
                               {transacao.tipo === 'entrada' ? (
-                                <ArrowDownLeft className="h-5 w-5" />
+                                <ArrowDownLeft className="h-4 w-4 md:h-5 md:w-5" />
                               ) : (
-                                <ArrowUpRight className="h-5 w-5" />
+                                <ArrowUpRight className="h-4 w-4 md:h-5 md:w-5" />
                               )}
                             </div>
-                            <div>
-                              <p className="font-medium text-foreground">{transacao.descricao}</p>
-                              <p className="text-sm text-muted-foreground">{transacao.categoria} • {transacao.conta}</p>
+                            <div className="min-w-0 flex-1">
+                              <p className="font-medium text-foreground text-sm md:text-base truncate">{transacao.descricao}</p>
+                              <p className="text-xs md:text-sm text-muted-foreground truncate">{transacao.categoria} • {transacao.conta}</p>
                             </div>
                           </div>
-                          <div className="flex items-center gap-4">
+                          <div className="flex items-center gap-2 md:gap-4 flex-shrink-0">
                             <div className="text-right">
-                              <p className={`font-semibold ${transacao.tipo === 'entrada' ? 'text-success' : 'text-destructive'
+                              <p className={`font-semibold text-sm md:text-base ${transacao.tipo === 'entrada' ? 'text-success' : 'text-destructive'
                                 }`}>
                                 {transacao.tipo === 'entrada' ? '+' : '-'} R$ {transacao.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                               </p>
-                              <p className="text-sm text-muted-foreground">{transacao.data}</p>
+                              <p className="text-xs md:text-sm text-muted-foreground">{transacao.data}</p>
                             </div>
-                            <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+                            <div className="opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" size="icon" className="h-8 w-8">
+                                  <Button variant="ghost" size="icon" className="h-8 w-8 touch-manipulation">
                                     <MoreVertical className="h-4 w-4" />
                                   </Button>
                                 </DropdownMenuTrigger>
@@ -248,6 +251,9 @@ export default function Transacoes() {
           </main>
         </div>
       </div>
+
+      {/* Mobile Bottom Navigation */}
+      <MobileBottomNav />
 
       <NovaTransacaoModal open={novaTransacaoOpen} onOpenChange={setNovaTransacaoOpen} />
       <FiltroModal open={filtroOpen} onOpenChange={setFiltroOpen} tipo="transacoes" />
