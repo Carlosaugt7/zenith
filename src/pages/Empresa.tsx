@@ -54,6 +54,7 @@ export default function Empresa() {
       const { data, error } = await supabase
         .from('transactions')
         .select('*')
+        .eq('is_corporate', true) // Filtra apenas dados empresariais
         .order('date', { ascending: false });
       if (error) throw error;
       return data;
@@ -67,6 +68,7 @@ export default function Empresa() {
       const { data, error } = await supabase
         .from('payables')
         .select('*')
+        .eq('is_corporate', true)
         .order('due_date', { ascending: true });
       if (error) throw error;
       return data;
@@ -80,6 +82,7 @@ export default function Empresa() {
       const { data, error } = await supabase
         .from('receivables')
         .select('*')
+        .eq('is_corporate', true)
         .order('due_date', { ascending: true });
       if (error) throw error;
       return data;

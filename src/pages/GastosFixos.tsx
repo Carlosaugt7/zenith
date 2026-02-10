@@ -34,11 +34,36 @@ export default function GastosFixos() {
             const { data: { user } } = await supabase.auth.getUser();
             if (!user) return [];
 
-            const { data, error } = await supabase
+            // 1. Buscar o perfil do usuário para saber a família
+            const { data: profile } = await supabase
+                .from('profiles')
+                .select('family_id')
+                .eq('id', user.id)
+                .single();
+
+            let query = supabase
                 .from('fixed_expenses')
-                .select('*')
-                .eq('user_id', user.id)
-                .order('created_at', { ascending: false });
+                .select('*');
+
+            // 2. Se tiver família, buscar usuários da mesma família
+            if (profile?.family_id) {
+                const { data: familyMembers } = await supabase
+                    .from('profiles')
+                    .select('id')
+                    .eq('family_id', profile.family_id);
+
+                if (familyMembers && familyMembers.length > 0) {
+                    const familyIds = familyMembers.map(m => m.id);
+                    query = query.in('user_id', familyIds);
+                } else {
+                    query = query.eq('user_id', user.id);
+                }
+            } else {
+                // Se não tiver família, busca apenas os próprios
+                query = query.eq('user_id', user.id);
+            }
+
+            const { data, error } = await query.order('created_at', { ascending: false });
 
             if (error) throw error;
             return data;

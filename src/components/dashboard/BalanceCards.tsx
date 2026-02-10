@@ -31,7 +31,7 @@ export function BalanceCards() {
     queryKey: ['dashboard-balances'],
     queryFn: async () => {
       // 1. Fetch accounts for Total Balance and Investments
-      const { data: accounts } = await supabase.from('accounts').select('*');
+      const { data: accounts } = await supabase.from('accounts').select('*').neq('is_corporate', true);
 
       // 2. Dates for filtering
       const now = new Date();
@@ -42,6 +42,7 @@ export function BalanceCards() {
       const { data: transactions } = await supabase
         .from('transactions')
         .select('*')
+        .neq('is_corporate', true) // Exclude company transactions
         .gte('date', startOfMonth)
         .lte('date', endOfMonth);
 
