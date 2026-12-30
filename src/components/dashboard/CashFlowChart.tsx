@@ -9,9 +9,8 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, ResponsiveContainer } fro
 import { useState } from "react";
 
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { startOfMonth, subMonths, format, parseISO } from "date-fns";
-import { ptBR } from "date-fns/locale";
+import { chartBuckets, summarize, localToday } from "@/lib/financial-period";
+import { fetchPeriodTransactions } from "@/lib/financial-query";
 
 const chartConfig = {
   receitas: {
@@ -26,68 +25,34 @@ const chartConfig = {
 
 const periods = ["7D", "1M", "3M", "6M", "1A"];
 
-export function CashFlowChart() {
+export function CashFlowChart({ month = localToday().slice(0, 7) }: { month?: string }) {
   const [activePeriod, setActivePeriod] = useState("6M");
-
-  const { data: chartData = [] } = useQuery({
-    queryKey: ['cash-flow', activePeriod],
+  const today = localToday();
+  const { data: chartData = [], isPending, isError, refetch } = useQuery({
+    queryKey: ['cash-flow', month, activePeriod, today],
     queryFn: async () => {
-      const now = new Date();
-      let startDate = subMonths(now, 6); // Default 6M
-
-      if (activePeriod === "1A") startDate = subMonths(now, 12);
-      if (activePeriod === "3M") startDate = subMonths(now, 3);
-      if (activePeriod === "1M") startDate = subMonths(now, 1);
-
-      const { data: transactions } = await supabase
-        .from('transactions')
-        .select('date, amount, type')
-        .gte('date', startDate.toISOString())
-        .order('date', { ascending: true });
-
-      if (!transactions) return [];
-
-      const monthlyData: Record<string, { receitas: number, despesas: number }> = {};
-
-      // Initialize months
-      let currentMonth = startDate;
-      while (currentMonth <= now) {
-        const monthKey = format(currentMonth, 'MMM', { locale: ptBR });
-        monthlyData[monthKey] = { receitas: 0, despesas: 0 };
-        currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1);
-      }
-
-      transactions.forEach(t => {
-        // Safe date parsing that handles both ISO strings and potentially other formats
-        if (!t.date) return;
-        const date = new Date(t.date); // Supabase date is string YYYY-MM-DD
-        const monthKey = format(date, 'MMM', { locale: ptBR });
-
-        if (monthlyData[monthKey]) {
-          if (t.type === 'income') {
-            monthlyData[monthKey].receitas += Number(t.amount);
-          } else {
-            monthlyData[monthKey].despesas += Number(t.amount);
-          }
-        }
+      const buckets = chartBuckets(month, activePeriod, today);
+      const transactions = await fetchPeriodTransactions(
+        { start: buckets[0].start, end: buckets[buckets.length - 1].end }, 'personal');
+      return buckets.map(bucket => {
+        const totals = summarize(transactions, bucket);
+        return { month: bucket.label, receitas: totals.income, despesas: totals.expense };
       });
-
-      return Object.entries(monthlyData).map(([month, data]) => ({
-        month: month.charAt(0).toUpperCase() + month.slice(1),
-        receitas: data.receitas,
-        despesas: data.despesas
-      }));
     }
   });
 
+  if (isError) return <Card className="p-4" role="alert">
+    Não foi possível carregar o fluxo de caixa. <Button variant="outline" onClick={() => refetch()}>Tentar novamente</Button>
+  </Card>;
+  if (isPending) return <Card className="p-4" aria-busy="true">Carregando fluxo de caixa…</Card>;
   return (
     <Card className="shadow-soft">
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
+      <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2">
         <div>
           <CardTitle className="text-lg font-display">Fluxo de Caixa</CardTitle>
           <p className="text-sm text-muted-foreground mt-1">Receitas vs Despesas</p>
         </div>
-        <div className="flex gap-1 bg-muted p-1 rounded-lg">
+        <div className="flex flex-wrap gap-1 bg-muted p-1 rounded-lg">
           {periods.map((period) => (
             <Button
               key={period}
@@ -105,7 +70,7 @@ export function CashFlowChart() {
         </div>
       </CardHeader>
       <CardContent className="pt-4">
-        <ChartContainer config={chartConfig} className="h-[300px] w-full">
+        <ChartContainer config={chartConfig} className="h-[240px] sm:h-[300px] w-full min-w-0">
           <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
             <defs>
               <linearGradient id="colorReceitas" x1="0" y1="0" x2="0" y2="1">

@@ -63,39 +63,24 @@ export function NovaContaModal({ open, onOpenChange, contaEditavel }: NovaContaM
 
   const createAccount = useMutation({
     mutationFn: async (newAccount: any) => {
-      // 1. Criar a conta e retornar o ID
-      const { data: account, error } = await supabase
-        .from('accounts')
-        .insert(newAccount)
-        .select()
-        .single();
+      const { error } = await supabase.rpc('rpc_create_account', {
+        p_name: newAccount.name,
+        p_type: newAccount.type,
+        p_opening_balance: Number(newAccount.balance || 0),
+        p_icon_key: newAccount.icon_key,
+        p_color: newAccount.color,
+        p_is_corporate: Boolean(newAccount.is_corporate),
+        p_idempotency_key: crypto.randomUUID(),
+      });
 
       if (error) throw error;
-
-      // 2. Se houver saldo inicial > 0, criar transação de "Saldo Inicial"
-      if (newAccount.balance && newAccount.balance > 0) {
-        const { error: txError } = await supabase
-          .from('transactions')
-          .insert({
-            description: `Saldo Inicial - ${newAccount.name}`,
-            amount: newAccount.balance,
-            type: 'income',
-            category: 'Saldo Inicial',
-            account_id: account.id,
-            date: new Date().toISOString(),
-            family_id: newAccount.family_id,
-          });
-
-        if (txError) {
-          console.error("Erro ao criar transação de saldo inicial:", txError);
-          // Não lançar erro para não impedir a criação da conta, apenas logar
-        }
-      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
       queryClient.invalidateQueries({ queryKey: ['transactions'] }); // Atualizar transações também
-      queryClient.invalidateQueries({ queryKey: ['dashboard-balances'] }); // Atualizar dashboard
+      queryClient.invalidateQueries({ queryKey: ['dashboard-balances'] });
+      queryClient.invalidateQueries({ queryKey: ['cash-flow'] });
+      queryClient.invalidateQueries({ queryKey: ['reports-summary'] });
       toast({
         title: "Conta criada!",
         description: `A conta "${nome}" foi adicionada com sucesso.`,

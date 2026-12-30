@@ -19,6 +19,24 @@ import { NovaContaPagarModal } from "@/components/modals/NovaContaPagarModal";
 import { NovaContaReceberModal } from "@/components/modals/NovaContaReceberModal";
 import { NovoProdutoModal } from "@/components/modals/NovoProdutoModal";
 import { toast } from "@/hooks/use-toast";
+import { localToday } from "@/lib/financial-period";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -44,6 +62,18 @@ export default function Empresa() {
   const [contaReceberEditavel, setContaReceberEditavel] = useState<any>(null);
   const [produtoEditavel, setProdutoEditavel] = useState<any>(null);
   const [activeTab, setActiveTab] = useState("overview");
+  const [settleTarget, setSettleTarget] = useState<{ kind: "payable" | "receivable"; id: string; description: string; amount: number } | null>(null);
+  const [settleAccountId, setSettleAccountId] = useState("");
+  const [settleDate, setSettleDate] = useState(localToday());
+
+  const { data: accounts = [] } = useQuery({
+    queryKey: ['accounts'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('accounts').select('id, name, is_corporate').order('name');
+      if (error) throw error;
+      return data || [];
+    },
+  });
 
   // ==================== QUERIES ====================
 
@@ -119,19 +149,47 @@ export default function Empresa() {
     }
   });
 
-  const markPayableAsPaid = useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase
-        .from('payables')
-        .update({ status: 'paid', paid_date: new Date().toISOString().split('T')[0] })
-        .eq('id', id);
+  const settleCorporateItem = useMutation({
+    mutationFn: async (payload: { kind: "payable" | "receivable"; id: string; accountId: string; date: string }) => {
+      const { error } = await supabase.rpc('rpc_settle_corporate_item', {
+        p_kind: payload.kind,
+        p_item_id: payload.id,
+        p_account_id: payload.accountId,
+        p_settlement_date: payload.date,
+        p_idempotency_key: crypto.randomUUID(),
+      });
       if (error) throw error;
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['payables'] });
-      toast({ title: "Conta paga!", description: "A conta foi marcada como paga." });
-    }
+      queryClient.invalidateQueries({ queryKey: ['receivables'] });
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-balances'] });
+      queryClient.invalidateQueries({ queryKey: ['reports-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['cash-flow'] });
+      setSettleTarget(null);
+      toast({
+        title: variables.kind === "payable" ? "Conta paga!" : "Conta recebida!",
+        description: "Baixa registrada no título e movimento lançado no caixa.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Erro na baixa", description: error.message, variant: "destructive" });
+    },
   });
+
+  const openSettleDialog = (kind: "payable" | "receivable", item: any) => {
+    const corpAccount = accounts.find((a) => a.is_corporate) || accounts[0];
+    setSettleAccountId(corpAccount?.id || "");
+    setSettleDate(localToday());
+    setSettleTarget({
+      kind,
+      id: item.id,
+      description: item.description,
+      amount: Number(item.amount),
+    });
+  };
 
   const deleteReceivable = useMutation({
     mutationFn: async (id: string) => {
@@ -147,19 +205,7 @@ export default function Empresa() {
     }
   });
 
-  const markReceivableAsReceived = useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase
-        .from('receivables')
-        .update({ status: 'received', received_date: new Date().toISOString().split('T')[0] })
-        .eq('id', id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['receivables'] });
-      toast({ title: "Conta recebida!", description: "A conta foi marcada como recebida." });
-    }
-  });
+  // Baixa de recebíveis unificada via settleCorporateItem acima
 
   const deleteProduct = useMutation({
     mutationFn: async (id: string) => {
@@ -604,7 +650,7 @@ export default function Empresa() {
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end">
                                       {payable.status !== 'paid' && (
-                                        <DropdownMenuItem onClick={() => markPayableAsPaid.mutate(payable.id)}>
+                                        <DropdownMenuItem onClick={() => openSettleDialog("payable", payable)}>
                                           <CheckCircle2 className="mr-2 h-4 w-4 text-emerald-600" />
                                           Marcar como Pago
                                         </DropdownMenuItem>
@@ -694,7 +740,7 @@ export default function Empresa() {
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end">
                                       {receivable.status !== 'received' && (
-                                        <DropdownMenuItem onClick={() => markReceivableAsReceived.mutate(receivable.id)}>
+                                        <DropdownMenuItem onClick={() => openSettleDialog("receivable", receivable)}>
                                           <CheckCircle2 className="mr-2 h-4 w-4 text-emerald-600" />
                                           Marcar como Recebido
                                         </DropdownMenuItem>
@@ -912,6 +958,56 @@ export default function Empresa() {
         onOpenChange={setNovoProdutoOpen}
         produtoEditavel={produtoEditavel}
       />
+
+      <Dialog open={Boolean(settleTarget)} onOpenChange={(v) => { if (!v) setSettleTarget(null); }}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>{settleTarget?.kind === "payable" ? "Confirmar Pagamento" : "Confirmar Recebimento"}</DialogTitle>
+            <DialogDescription>
+              {settleTarget?.description} — R$ {(settleTarget?.amount || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="grid gap-2">
+              <Label htmlFor="settle-account">Conta bancária</Label>
+              <Select value={settleAccountId} onValueChange={setSettleAccountId}>
+                <SelectTrigger id="settle-account">
+                  <SelectValue placeholder="Selecione a conta" />
+                </SelectTrigger>
+                <SelectContent>
+                  {accounts.map((acc) => (
+                    <SelectItem key={acc.id} value={acc.id}>
+                      {acc.name}{acc.is_corporate ? " (Empresa)" : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="settle-date">Data da liquidação</Label>
+              <Input id="settle-date" type="date" value={settleDate} onChange={(e) => setSettleDate(e.target.value)} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSettleTarget(null)}>Cancelar</Button>
+            <Button
+              className="gradient-primary"
+              disabled={!settleAccountId || settleCorporateItem.isPending}
+              onClick={() => {
+                if (!settleTarget || !settleAccountId) return;
+                settleCorporateItem.mutate({
+                  kind: settleTarget.kind,
+                  id: settleTarget.id,
+                  accountId: settleAccountId,
+                  date: settleDate || localToday(),
+                });
+              }}
+            >
+              {settleCorporateItem.isPending ? "Processando..." : "Confirmar Baixa"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </SidebarProvider>
   );
 }

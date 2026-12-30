@@ -2,187 +2,72 @@ import { useState } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
+import { MobileBottomNav } from "@/components/navigation/MobileBottomNav";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { FileText, Download, BarChart3, PieChart, TrendingUp, Calendar, Filter } from "lucide-react";
-import { motion } from "framer-motion";
-import { FiltroModal } from "@/components/modals/FiltroModal";
-import { ExportarModal } from "@/components/modals/ExportarModal";
-import { toast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { fetchPeriodTransactions } from "@/lib/financial-query";
+import { localToday, monthRange, shiftMonth, summarize } from "@/lib/financial-period";
+import type { FinanceScope } from "@/lib/financial-period";
 
-const relatorios = [
-  { id: 1, nome: "Demonstrativo de Resultados (DRE)", descricao: "Receitas, despesas e lucro do período", icon: BarChart3, cor: "bg-blue-500" },
-  { id: 2, nome: "Fluxo de Caixa", descricao: "Entradas e saídas de dinheiro", icon: TrendingUp, cor: "bg-green-500" },
-  { id: 3, nome: "Análise por Categoria", descricao: "Gastos divididos por categoria", icon: PieChart, cor: "bg-purple-500" },
-  { id: 4, nome: "Balanço Patrimonial", descricao: "Ativos, passivos e patrimônio líquido", icon: FileText, cor: "bg-orange-500" },
-  { id: 5, nome: "Extrato Consolidado", descricao: "Todas as movimentações do período", icon: Calendar, cor: "bg-pink-500" },
-  { id: 6, nome: "Relatório de Investimentos", descricao: "Performance da carteira", icon: TrendingUp, cor: "bg-cyan-500" },
-];
-
+const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 export default function Relatorios() {
-  const [filtroOpen, setFiltroOpen] = useState(false);
-  const [exportarOpen, setExportarOpen] = useState(false);
-  const [relatorioSelecionado, setRelatorioSelecionado] = useState<string>("");
-
-  const { data: summary } = useQuery({
-    queryKey: ['reports-summary'],
+  const current = localToday().slice(0, 7);
+  const [month, setMonth] = useState(current);
+  const [scope, setScope] = useState<FinanceScope>('personal');
+  const { data: summary, isPending, isError, refetch } = useQuery({
+    queryKey: ['reports-summary', month, scope],
     queryFn: async () => {
-      const startOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
-      const { data: transactions } = await supabase
-        .from('transactions')
-        .select('*')
-        .gte('date', startOfMonth);
-
-      const income = transactions?.filter(t => t.type === 'income').reduce((acc, t) => acc + Number(t.amount), 0) || 0;
-      const expense = transactions?.filter(t => t.type === 'expense').reduce((acc, t) => acc + Number(t.amount), 0) || 0;
-      const balance = income - expense;
-      const savingsRate = income > 0 ? Math.round(((income - expense) / income) * 100) : 0;
-
-      return { income, expense, balance, savingsRate };
+      const range = monthRange(month);
+      return summarize(await fetchPeriodTransactions(range, scope), range);
     }
   });
-
-  const handleExportar = (relatorio: typeof relatorios[0], formato: string) => {
-    setRelatorioSelecionado(relatorio.nome);
-    toast({
-      title: "Exportando relatório",
-      description: `${relatorio.nome} em formato ${formato.toUpperCase()}`,
-    });
-  };
-
-  const handleBaixarHistorico = (nome: string) => {
-    toast({
-      title: "Download iniciado",
-      description: `Baixando ${nome}`,
-    });
-  };
-
-  return (
-    <SidebarProvider>
-      <div className="min-h-screen flex w-full bg-background">
-        <DashboardSidebar />
-        <div className="flex-1 flex flex-col">
-          <DashboardHeader />
-          <main className="flex-1 p-6 overflow-auto">
-            <div className="max-w-7xl mx-auto space-y-6">
-              {/* Header */}
-              <div className="flex items-center justify-between">
-                <div>
-                  <h1 className="text-2xl font-display font-bold text-foreground">Relatórios</h1>
-                  <p className="text-muted-foreground">Gere relatórios detalhados das suas finanças</p>
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" onClick={() => setFiltroOpen(true)}>
-                    <Filter className="h-4 w-4 mr-2" />
-                    Filtrar Período
-                  </Button>
-                </div>
-              </div>
-
-              {/* Relatórios Rápidos */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Resumo do Mês</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid gap-4 md:grid-cols-4">
-                    <div className="p-4 rounded-lg bg-success/10">
-                      <p className="text-sm text-muted-foreground">Receitas</p>
-                      <p className="text-2xl font-bold text-success">
-                        R$ {summary?.income?.toLocaleString('pt-BR') || '0,00'}
-                      </p>
-                    </div>
-                    <div className="p-4 rounded-lg bg-destructive/10">
-                      <p className="text-sm text-muted-foreground">Despesas</p>
-                      <p className="text-2xl font-bold text-destructive">
-                        R$ {summary?.expense?.toLocaleString('pt-BR') || '0,00'}
-                      </p>
-                    </div>
-                    <div className="p-4 rounded-lg bg-primary/10">
-                      <p className="text-sm text-muted-foreground">Saldo</p>
-                      <p className="text-2xl font-bold text-primary">
-                        R$ {summary?.balance?.toLocaleString('pt-BR') || '0,00'}
-                      </p>
-                    </div>
-                    <div className="p-4 rounded-lg bg-accent/10">
-                      <p className="text-sm text-muted-foreground">Economia</p>
-                      <p className="text-2xl font-bold text-accent">
-                        {summary?.savingsRate || 0}%
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Grid de Relatórios */}
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {relatorios.map((relatorio, index) => (
-                  <motion.div
-                    key={relatorio.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.1 }}
-                  >
-                    <Card className="hover:shadow-lg transition-shadow h-full">
-                      <CardContent className="p-6">
-                        <div className="flex items-start gap-4">
-                          <div className={`w-12 h-12 rounded-xl ${relatorio.cor} flex items-center justify-center flex-shrink-0`}>
-                            <relatorio.icon className="h-6 w-6 text-white" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <h3 className="font-semibold text-foreground mb-1">{relatorio.nome}</h3>
-                            <p className="text-sm text-muted-foreground mb-4">{relatorio.descricao}</p>
-                            <div className="flex gap-2">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="flex-1"
-                                onClick={() => handleExportar(relatorio, "pdf")}
-                              >
-                                <Download className="h-4 w-4 mr-1" />
-                                PDF
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="flex-1"
-                                onClick={() => handleExportar(relatorio, "excel")}
-                              >
-                                <Download className="h-4 w-4 mr-1" />
-                                Excel
-                              </Button>
-                            </div>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </motion.div>
-                ))}
-              </div>
-
-              {/* Histórico */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Relatórios Gerados Recentemente</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {/* Histórico vazio ou dinâmico futuramente */}
-                    <div className="text-center py-4 text-muted-foreground">
-                      Nenhum relatório gerado recentemente.
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+  function downloadCsv() {
+    if (!summary) return;
+    const decimal = (n: number) => n.toFixed(2).replace('.', ',');
+    const body = ['Período;Escopo;Receitas;Despesas;Resultado', [month, scope, decimal(summary.income), decimal(summary.expense), decimal(summary.balance)].join(';')].join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\ufeff' + body], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = `zenith-resumo-${month}-${scope}.csv`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  return <SidebarProvider>
+    <div className="min-h-screen flex w-full bg-background">
+      <DashboardSidebar />
+      <div className="flex-1 min-w-0 flex flex-col">
+        <DashboardHeader />
+        <main className="flex-1 p-4 md:p-6 overflow-auto pb-nav">
+          <div className="max-w-7xl mx-auto space-y-4">
+            <h1 className="text-2xl font-display font-bold">Relatórios</h1>
+            <div className="flex flex-wrap items-end gap-2">
+              <Button variant="outline" aria-label="Mês anterior" onClick={() => setMonth(shiftMonth(month, -1))}>‹</Button>
+              <label className="flex flex-col text-sm gap-1">Período
+                <input type="month" className="rounded-md border bg-background p-2 min-w-0" value={month} max={current}
+                  onChange={e => { if (/^\d{4}-\d{2}$/.test(e.target.value) && e.target.value <= current) setMonth(e.target.value); }} />
+              </label>
+              <Button variant="outline" aria-label="Próximo mês" disabled={month >= current} onClick={() => setMonth(shiftMonth(month, 1))}>›</Button>
+              <label className="flex flex-col text-sm gap-1">Visão
+                <select value={scope} onChange={e => setScope(e.target.value as FinanceScope)} className="rounded-md border bg-background p-2">
+                  <option value="personal">Pessoal / familiar</option><option value="business">Empresarial</option><option value="all">Consolidada</option>
+                </select>
+              </label>
+              <Button onClick={downloadCsv} disabled={!summary || isPending || isError}>Exportar resumo CSV</Button>
             </div>
-          </main>
-        </div>
+            <Card>
+              <CardHeader><CardTitle>Resultado de caixa do período</CardTitle></CardHeader>
+              <CardContent>
+                {isPending ? <p aria-busy="true">Carregando…</p> : isError ? <div role="alert">Não foi possível carregar o relatório. <Button variant="outline" onClick={() => refetch()}>Tentar novamente</Button></div> : summary && <>
+                  <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+                    {[['Receitas',brl(summary.income)], ['Despesas',brl(summary.expense)], ['Resultado',brl(summary.balance)], ['Economia',summary.savingsRate+'%']].map(([label,value]) =>
+                      <div key={label} className="p-4 min-w-0 rounded-lg bg-muted"><p className="text-sm text-muted-foreground">{label}</p><p className="font-bold text-xl break-words tabular-nums">{value}</p></div>)}
+                  </div>
+                  <p className="text-sm text-muted-foreground mt-4">Movimentações registradas no intervalo, sem transferências internas nem saldos de abertura. Resultado não é o saldo bancário acumulado.</p>
+                </>}
+              </CardContent>
+            </Card>
+          </div>
+        </main>
       </div>
-
-      <FiltroModal open={filtroOpen} onOpenChange={setFiltroOpen} tipo="relatorios" />
-      <ExportarModal open={exportarOpen} onOpenChange={setExportarOpen} tipo={relatorioSelecionado} />
-    </SidebarProvider>
-  );
+    </div>
+    <MobileBottomNav />
+  </SidebarProvider>;
 }

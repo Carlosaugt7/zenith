@@ -46,46 +46,22 @@ export function PagarContaModal({ open, onOpenChange, bill }: PagarContaModalPro
         mutationFn: async (values: z.infer<typeof formSchema>) => {
             if (!bill) return;
 
-            // 1. Atualizar status da conta (bill)
-            const { error: billError } = await supabase
-                .from('bills')
-                .update({ status: 'paid' })
-                .eq('id', bill.id);
-
-            if (billError) throw billError;
-
-            // 2. Criar Transação
-            const { error: txError } = await supabase.from('transactions').insert({
-                description: bill.description,
-                amount: bill.amount,
-                type: 'expense',
-                category: bill.category || 'Contas', // Fallback category
-                date: values.paymentDate,
-                account_id: values.accountId,
-                user_id: (await supabase.auth.getUser()).data.user?.id
+            const { error } = await supabase.rpc('rpc_pay_bill', {
+                p_bill_id: bill.id,
+                p_account_id: values.accountId,
+                p_payment_date: values.paymentDate,
+                p_idempotency_key: crypto.randomUUID(),
             });
 
-            if (txError) throw txError;
-
-            // 3. Atualizar Saldo da Conta (Removido pois a trigger 'on_transaction_change' já faz isso ao inserir na tabela transactions)
-            /*
-            const account = accounts.find(a => a.id === values.accountId);
-            if (account) {
-                const newBalance = Number(account.balance) - Number(bill.amount);
-                const { error: accError } = await supabase
-                    .from('accounts')
-                    .update({ balance: newBalance })
-                    .eq('id', values.accountId);
-
-                if (accError) throw accError;
-            }
-            */
+            if (error) throw error;
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['bills'] });
             queryClient.invalidateQueries({ queryKey: ['transactions'] });
             queryClient.invalidateQueries({ queryKey: ['accounts'] });
-            queryClient.invalidateQueries({ queryKey: ['cash-flow'] }); // Update chart
+            queryClient.invalidateQueries({ queryKey: ['cash-flow'] });
+            queryClient.invalidateQueries({ queryKey: ['dashboard-balances'] });
+            queryClient.invalidateQueries({ queryKey: ['reports-summary'] });
 
             toast({ title: "Conta Paga", description: "Pagamento registrado com sucesso!" });
             onOpenChange(false);
