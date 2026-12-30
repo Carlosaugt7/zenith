@@ -89,7 +89,7 @@ export function UpcomingBills() {
                       <Badge variant="outline" className={`text-xs ${config.badgeClass}`}>{config.badge}</Badge>
                       {bill.status === 'pending' && (
                         <Button
-                          size="xs"
+                          size="sm"
                           variant="outline"
                           className="h-6 text-xs hover:bg-primary hover:text-white transition-colors"
                           onClick={(e) => {

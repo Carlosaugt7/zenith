@@ -4,6 +4,8 @@ import { Card, CardContent } from "@/components/ui/card";
 
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { localToday, monthRange, summarize, cents } from "@/lib/financial-period";
+import { fetchPeriodTransactions } from "@/lib/financial-query";
 
 // Remover dados estáticos balanceData
 
@@ -26,73 +28,41 @@ const itemVariants = {
   },
 };
 
-export function BalanceCards() {
-  const { data: dashboardData } = useQuery({
-    queryKey: ['dashboard-balances'],
+export function BalanceCards({ month = localToday().slice(0, 7) }: { month?: string }) {
+  const { data: dashboardData, isPending, isError } = useQuery({
+    queryKey: ['dashboard-balances', month],
     queryFn: async () => {
-      // 1. Fetch accounts for Total Balance and Investments
-      const { data: accounts } = await supabase.from('accounts').select('*').neq('is_corporate', true);
-
-      // 2. Dates for filtering
-      const now = new Date();
-      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-      const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString();
-
-      // 3. Fetch transactions for Income/Expenses of current month
-      const { data: transactions } = await supabase
-        .from('transactions')
-        .select('*')
-        .neq('is_corporate', true) // Exclude company transactions
-        .gte('date', startOfMonth)
-        .lte('date', endOfMonth);
-
-      // 4. Fetch total credit card outstanding balance (used_amount)
-      let cardExpensesSum = 0;
-      try {
-        const { data: creditCards } = await supabase
-          .from('credit_cards')
-          .select('used_amount');
-
-        if (creditCards) {
-          cardExpensesSum = creditCards.reduce((acc, curr) => acc + Number(curr.used_amount || 0), 0);
-        }
-      } catch (error) {
-        console.log("Error fetching credit cards:", error);
-      }
-
-      // 5. Calculate Metrics
-      const totalBalance = accounts?.reduce((acc, curr) => acc + Number(curr.balance), 0) || 0;
-
-      const investments = accounts?.filter(a => a.type === 'Investimentos' || a.type === 'Investment')
-        .reduce((acc, curr) => acc + Number(curr.balance), 0) || 0;
-
-      const monthlyIncome = transactions?.filter(t => t.type === 'income')
-        .reduce((acc, curr) => acc + Number(curr.amount), 0) || 0;
-
-      // Monthly Expenses = Transactions (Expenses) + Credit Card Expenses
-      const transactionExpenses = transactions?.filter(t => t.type === 'expense')
-        .reduce((acc, curr) => acc + Number(curr.amount), 0) || 0;
-
-      const monthlyExpenses = transactionExpenses + cardExpensesSum;
-
+      const range = monthRange(month);
+      const [accountsResult, transactions, cardsResult] = await Promise.all([
+        supabase.from('accounts').select('balance,type').or('is_corporate.eq.false,is_corporate.is.null'),
+        fetchPeriodTransactions(range, 'personal'),
+        supabase.from('credit_cards').select('used_amount'),
+      ]);
+      if (accountsResult.error) throw accountsResult.error;
+      if (cardsResult.error) throw cardsResult.error;
+      const accounts = accountsResult.data || [];
+      // Saldo de conta pode ser negativo; não use o validador de valor de lançamento.
+      const accountTotal = (rows: typeof accounts) => rows.reduce((sum, a) => sum + Math.round(Number(a.balance) * 100), 0) / 100;
+      const totals = summarize(transactions, range);
       return {
-        totalBalance,
-        monthlyIncome,
-        monthlyExpenses,
-        transactionExpenses,
-        cardExpensesSum,
-        investments
+        totalBalance: accountTotal(accounts),
+        investments: accountTotal(accounts.filter(a => a.type === 'Investimentos' || a.type === 'Investment')),
+        monthlyIncome: totals.income,
+        transactionExpenses: totals.expense,
+        cardExpensesSum: (cardsResult.data || []).reduce((sum, c) => sum + cents(c.used_amount ?? 0), 0) / 100,
       };
     },
     staleTime: 0,
     refetchOnWindowFocus: true
   });
+  if (isError) return <Card className="p-4" role="alert">Não foi possível carregar os saldos. Verifique a conexão e tente novamente.</Card>;
+  if (isPending) return <Card className="p-4" aria-busy="true">Carregando os saldos…</Card>;
 
   const balanceData = [
     {
-      title: "Saldo Total",
+      title: "Saldo atual",
       value: (dashboardData?.totalBalance || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
-      change: "+0%", // Calcular variação necessitaria de dados históricos
+      change: "Atual",
       trend: "up",
       icon: Wallet,
       gradient: "gradient-primary",
@@ -101,7 +71,7 @@ export function BalanceCards() {
     {
       title: "Receitas do Mês",
       value: (dashboardData?.monthlyIncome || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
-      change: "+0%",
+      change: "Período",
       trend: "up",
       icon: TrendingUp,
       gradient: "gradient-success",
@@ -110,14 +80,14 @@ export function BalanceCards() {
     {
       title: "Despesas do Mês",
       value: (dashboardData?.transactionExpenses || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
-      change: "Débito/Transf.",
+      change: "Caixa",
       trend: "down",
       icon: TrendingDown,
       gradient: "bg-destructive",
       shadowClass: "hover:shadow-lg",
     },
     {
-      title: "Faturas (Total)",
+      title: "Faturas em aberto (atual)",
       value: (dashboardData?.cardExpensesSum || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
       change: "Crédito",
       trend: "down",
@@ -126,9 +96,9 @@ export function BalanceCards() {
       shadowClass: "hover:shadow-lg",
     },
     {
-      title: "Investimentos",
+      title: "Investimentos (atual)",
       value: (dashboardData?.investments || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
-      change: "+0%",
+      change: "Período",
       trend: "up",
       icon: PiggyBank,
       gradient: "gradient-gold",
@@ -164,7 +134,7 @@ export function BalanceCards() {
               </div>
               <div>
                 <p className="text-[10px] md:text-sm text-muted-foreground mb-0.5 md:mb-1 truncate">{item.title}</p>
-                <p className="text-base md:text-2xl font-display font-bold text-foreground truncate">{item.value}</p>
+                <p className="text-base md:text-2xl font-display font-bold text-foreground break-words tabular-nums">{item.value}</p>
               </div>
             </CardContent>
           </Card>

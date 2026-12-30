@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/hooks/use-toast";
+import { localToday } from "@/lib/financial-period";
 
 interface NovaTransacaoModalProps {
   open: boolean;
@@ -38,13 +39,14 @@ export function NovaTransacaoModal({ open, onOpenChange, tipo: tipoInicial = "de
   const [categoria, setCategoria] = useState("");
   const [conta, setConta] = useState("");
   const [contaDestino, setContaDestino] = useState("");
+  const [dataLancamento, setDataLancamento] = useState(localToday());
 
   const { data: accounts = [], isLoading: isLoadingAccounts } = useQuery({
     queryKey: ['accounts-modal'],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('accounts')
-        .select('id, name')
+        .select('id, name, is_corporate')
         .order('name');
 
       if (error) {
@@ -57,70 +59,35 @@ export function NovaTransacaoModal({ open, onOpenChange, tipo: tipoInicial = "de
 
   const createTransaction = useMutation({
     mutationFn: async (payload: {
-      newTransaction: any;
-      isTransfer: boolean;
-      contaDestinoId?: string;
+      accountId: string;
+      type: "income" | "expense" | "transfer";
+      amount: number;
+      description: string;
+      category: string;
+      date: string;
+      isCorporate: boolean;
+      destAccountId?: string;
     }) => {
-      const { newTransaction, isTransfer, contaDestinoId } = payload;
-
-      // 1. Inserir Transação
-      const { error: txError } = await supabase
-        .from('transactions')
-        .insert(newTransaction);
-      if (txError) throw txError;
-
-      // 2. Atualizar Saldo da Conta de Origem
-      const { data: account, error: accError } = await supabase
-        .from('accounts')
-        .select('balance')
-        .eq('id', newTransaction.account_id)
-        .single();
-
-      if (accError) throw accError;
-
-      const currentBalance = Number(account.balance);
-      const amount = Number(newTransaction.amount);
-      let newBalanceOrigem = currentBalance;
-
-      if (newTransaction.type === 'income') {
-        newBalanceOrigem += amount;
-      } else {
-        // expense ou transfer (ambos subtraem da origem)
-        newBalanceOrigem -= amount;
-      }
-
-      const { error: updateError } = await supabase
-        .from('accounts')
-        .update({ balance: newBalanceOrigem })
-        .eq('id', newTransaction.account_id);
-
-      if (updateError) throw updateError;
-
-      // 3. Se for transferência, adicionar na conta destino
-      if (isTransfer && contaDestinoId) {
-        const { data: destAccount, error: destAccError } = await supabase
-          .from('accounts')
-          .select('balance')
-          .eq('id', contaDestinoId)
-          .single();
-
-        if (destAccError) throw destAccError;
-
-        const destBalance = Number(destAccount.balance) + amount;
-
-        const { error: destUpdateError } = await supabase
-          .from('accounts')
-          .update({ balance: destBalance })
-          .eq('id', contaDestinoId);
-
-        if (destUpdateError) throw destUpdateError;
-      }
+      const { error } = await supabase.rpc('rpc_create_transaction', {
+        p_account_id: payload.accountId,
+        p_type: payload.type,
+        p_amount: payload.amount,
+        p_description: payload.description,
+        p_category: payload.category,
+        p_date: payload.date,
+        p_is_corporate: payload.isCorporate,
+        p_dest_account_id: payload.destAccountId ?? null,
+        p_idempotency_key: crypto.randomUUID(),
+      });
+      if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
       queryClient.invalidateQueries({ queryKey: ['accounts-modal'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard-balances'] });
+      queryClient.invalidateQueries({ queryKey: ['reports-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['cash-flow'] });
       toast({
         title: "Sucesso",
         description: "Transação registrada e saldo atualizado!",
@@ -143,6 +110,7 @@ export function NovaTransacaoModal({ open, onOpenChange, tipo: tipoInicial = "de
     setCategoria("");
     setConta("");
     setContaDestino("");
+    setDataLancamento(localToday());
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -150,6 +118,12 @@ export function NovaTransacaoModal({ open, onOpenChange, tipo: tipoInicial = "de
 
     if (!conta) {
       toast({ title: "Erro", description: "Selecione uma conta", variant: "destructive" });
+      return;
+    }
+
+    const parsedAmount = parseFloat(valor);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      toast({ title: "Erro", description: "Informe um valor maior que zero", variant: "destructive" });
       return;
     }
 
@@ -163,20 +137,18 @@ export function NovaTransacaoModal({ open, onOpenChange, tipo: tipoInicial = "de
       return;
     }
 
-    const transactionType = tipo === "receita" ? "income" : "expense";
+    const selectedAccount = accounts.find((a) => a.id === conta);
+    const rpcType = tipo === "transferencia" ? "transfer" : tipo === "receita" ? "income" : "expense";
 
     createTransaction.mutate({
-      newTransaction: {
-        description: descricao,
-        amount: parseFloat(valor),
-        category: tipo === "transferencia" ? "Transferência" : categoria,
-        type: transactionType,
-        account_id: conta,
-        date: new Date().toISOString(),
-        family_id: familyId,
-      },
-      isTransfer: tipo === "transferencia",
-      contaDestinoId: contaDestino || undefined,
+      accountId: conta,
+      type: rpcType,
+      amount: parsedAmount,
+      description: descricao,
+      category: tipo === "transferencia" ? "Transferência" : categoria || "Outros",
+      date: dataLancamento || localToday(),
+      isCorporate: Boolean(selectedAccount?.is_corporate),
+      destAccountId: tipo === "transferencia" ? contaDestino : undefined,
     });
   };
 
@@ -218,17 +190,30 @@ export function NovaTransacaoModal({ open, onOpenChange, tipo: tipoInicial = "de
                 required
               />
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="valor">Valor</Label>
-              <Input
-                id="valor"
-                type="number"
-                step="0.01"
-                placeholder="0,00"
-                value={valor}
-                onChange={(e) => setValor(e.target.value)}
-                required
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid gap-2">
+                <Label htmlFor="valor">Valor</Label>
+                <Input
+                  id="valor"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  placeholder="0,00"
+                  value={valor}
+                  onChange={(e) => setValor(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="dataLancamento">Data</Label>
+                <Input
+                  id="dataLancamento"
+                  type="date"
+                  value={dataLancamento}
+                  onChange={(e) => setDataLancamento(e.target.value)}
+                  required
+                />
+              </div>
             </div>
             {tipo !== "transferencia" && (
               <div className="grid gap-2">

@@ -5,6 +5,7 @@ import { ArrowRight, ShoppingCart, Coffee, Car, Smartphone, Briefcase, Home } fr
 import { useNavigate } from "react-router-dom";
 import { toast } from "@/hooks/use-toast";
 
+import { formatDay } from "@/lib/financial-period";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -27,7 +28,7 @@ export function RecentTransactions() {
         description: t.description,
         category: t.category,
         amount: t.type === 'expense' ? -Number(t.amount) : Number(t.amount),
-        date: new Date(t.date).toLocaleDateString('pt-BR'),
+        date: formatDay(t.date),
         icon: ShoppingCart, // Idealmente mapearia categoria para icone
         iconBg: t.type === 'income' ? "bg-success/10 text-success" : "bg-orange-100 text-orange-600"
       }));

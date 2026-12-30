@@ -1,3 +1,4 @@
+import { formatDay, localToday, monthRange, shiftMonth } from "@/lib/financial-period";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,9 +12,18 @@ import { Input } from "@/components/ui/input";
 import { Plus, Search, Filter, ArrowUpRight, ArrowDownLeft, Download, MoreVertical, Pencil, Trash } from "lucide-react";
 import { motion } from "framer-motion";
 import { NovaTransacaoModal } from "@/components/modals/NovaTransacaoModal";
-import { FiltroModal } from "@/components/modals/FiltroModal";
+import { FiltroModal, EMPTY_TRANSACTION_FILTERS, type TransactionFilters } from "@/components/modals/FiltroModal";
 import { ExportarModal } from "@/components/modals/ExportarModal";
 import { toast } from "@/hooks/use-toast";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,23 +37,41 @@ export default function Transacoes() {
   const [filtroOpen, setFiltroOpen] = useState(false);
   const [exportarOpen, setExportarOpen] = useState(false);
   const [busca, setBusca] = useState("");
+  const currentMonth = localToday().slice(0, 7);
+  const [month, setMonth] = useState(currentMonth);
+  const [filters, setFilters] = useState<TransactionFilters>(EMPTY_TRANSACTION_FILTERS);
   const [transacaoParaEditar, setTransacaoParaEditar] = useState<any>(null);
+  const [editDescricao, setEditDescricao] = useState("");
+  const [editCategoria, setEditCategoria] = useState("");
+  const [editData, setEditData] = useState("");
+  const [editValor, setEditValor] = useState("");
 
-  const { data: transacoes = [] } = useQuery({
-    queryKey: ['transactions'],
+  const { data: accountsList = [] } = useQuery({
+    queryKey: ['accounts'],
     queryFn: async () => {
-      // Buscar transações
-      const { data: txData, error: txError } = await supabase
-        .from('transactions')
-        .select('*')
-        .order('date', { ascending: false });
+      const { data, error } = await supabase.from('accounts').select('id, name').order('name');
+      if (error) throw error;
+      return data || [];
+    },
+  });
 
-      if (txError) throw txError;
-
-      // Buscar contas para mapear nomes
-      const { data: accountsData } = await supabase
-        .from('accounts')
-        .select('id, name');
+  const { data: transacoes = [], isPending, isError, refetch } = useQuery({
+    queryKey: ['transactions', month],
+    queryFn: async () => {
+      // Página por data e UUID para não truncar o histórico no limite padrão do PostgREST.
+      const range = monthRange(month);
+      const txData = [];
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await supabase.from('transactions').select('*')
+          .gte('date', range.start).lt('date', range.end)
+          .order('date', { ascending: false }).order('id').range(offset, offset + 499);
+        if (error) throw error;
+        txData.push(...(data || []));
+        if (!data || data.length < 500) break;
+      }
+      const { data: accountsData, error: accountError } = await supabase
+        .from('accounts').select('id, name');
+      if (accountError) throw accountError;
 
       const accountsMap = new Map(
         (accountsData || []).map(acc => [acc.id, acc.name])
@@ -56,81 +84,140 @@ export default function Transacoes() {
         valor: Number(t.amount),
         tipo: t.type === 'income' ? 'entrada' : 'saida',
         tipoOriginal: t.type,
-        data: new Date(t.date).toLocaleDateString('pt-BR'),
+        data: formatDay(t.date),
         dataOriginal: t.date,
         conta: accountsMap.get(t.account_id) || 'Conta não encontrada',
-        account_id: t.account_id
+        account_id: t.account_id,
+        is_corporate: Boolean(t.is_corporate),
+        is_reversed: Boolean((t as any).is_reversed),
+        reversal_of_id: (t as any).reversal_of_id ?? null,
+        transfer_group_id: (t as any).transfer_group_id ?? null,
       }));
     },
   });
 
   const deleteTransaction = useMutation({
-    mutationFn: async (tx: any) => {
-      // 1. Deletar a transação
-      const { error } = await supabase.from('transactions').delete().eq('id', tx.id);
+    mutationFn: async (tx: { id: string }) => {
+      const { error } = await supabase.rpc('rpc_reverse_transaction', {
+        p_transaction_id: tx.id,
+        p_reason: 'Estorno solicitado no histórico de transações',
+        p_idempotency_key: crypto.randomUUID(),
+      });
       if (error) throw error;
-
-      // 2. Reverter o saldo da conta
-      if (tx.account_id) {
-        const { data: account } = await supabase
-          .from('accounts')
-          .select('balance')
-          .eq('id', tx.account_id)
-          .single();
-
-        if (account) {
-          const currentBalance = Number(account.balance);
-          let newBalance = currentBalance;
-
-          // Reverter: se era entrada, subtrair; se era saída, adicionar
-          if (tx.tipoOriginal === 'income') {
-            newBalance -= tx.valor;
-          } else if (tx.tipoOriginal === 'expense') {
-            newBalance += tx.valor;
-          }
-
-          await supabase
-            .from('accounts')
-            .update({ balance: newBalance })
-            .eq('id', tx.account_id);
-        }
-      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard-balances'] });
-      toast({ title: "Transação excluída", description: "A transação foi removida e o saldo atualizado." });
+      queryClient.invalidateQueries({ queryKey: ['reports-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['cash-flow'] });
+      toast({ title: "Transação estornada", description: "Um lançamento de estorno foi registrado e o saldo atualizado." });
     },
     onError: (error: any) => {
       toast({ title: "Erro", description: error.message, variant: "destructive" });
     }
   });
 
+  const updateTransaction = useMutation({
+    mutationFn: async (payload: {
+      id: string;
+      description: string;
+      category: string;
+      date: string;
+      amount: number;
+      isCorporate: boolean;
+    }) => {
+      const { error } = await supabase.rpc('rpc_update_transaction', {
+        p_transaction_id: payload.id,
+        p_description: payload.description,
+        p_category: payload.category,
+        p_date: payload.date,
+        p_amount: payload.amount,
+        p_is_corporate: payload.isCorporate,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-balances'] });
+      queryClient.invalidateQueries({ queryKey: ['reports-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['cash-flow'] });
+      setTransacaoParaEditar(null);
+      toast({ title: "Transação atualizada", description: "Alteração registrada com auditoria e saldo ajustado." });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Erro ao editar", description: error.message, variant: "destructive" });
+    },
+  });
+
   const handleExcluir = (transacao: any) => {
-    if (confirm(`Tem certeza que deseja excluir "${transacao.descricao}"?`)) {
+    if (transacao.is_reversed || transacao.reversal_of_id) {
+      toast({ title: "Ação indisponível", description: "Esta movimentação já foi estornada.", variant: "destructive" });
+      return;
+    }
+    if (confirm(`Deseja estornar "${transacao.descricao}"? Um lançamento de estorno será criado.`)) {
       deleteTransaction.mutate(transacao);
     }
   };
 
   const handleEditar = (transacao: any) => {
-    // Por enquanto, apenas mostra um toast - implementar modal de edição seria mais complexo
-    toast({
-      title: "Editar Transação",
-      description: `Edição de "${transacao.descricao}" - Funcionalidade em desenvolvimento.`,
+    if (transacao.is_reversed || transacao.reversal_of_id || transacao.transfer_group_id) {
+      toast({
+        title: "Edição bloqueada",
+        description: "Transferências vinculadas ou lançamentos estornados devem ser estornados e lançados novamente.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setTransacaoParaEditar(transacao);
+    setEditDescricao(transacao.descricao);
+    setEditCategoria(transacao.categoria);
+    setEditData(transacao.dataOriginal);
+    setEditValor(String(transacao.valor));
+  };
+
+  const handleSaveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!transacaoParaEditar) return;
+    const parsedAmount = parseFloat(editValor);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      toast({ title: "Valor inválido", description: "Informe um valor maior que zero.", variant: "destructive" });
+      return;
+    }
+    updateTransaction.mutate({
+      id: transacaoParaEditar.id,
+      description: editDescricao,
+      category: editCategoria,
+      date: editData,
+      amount: parsedAmount,
+      isCorporate: Boolean(transacaoParaEditar.is_corporate),
     });
   };
 
-  const transacoesFiltradas = transacoes.filter((t: any) =>
-    t.descricao.toLowerCase().includes(busca.toLowerCase()) ||
-    t.categoria.toLowerCase().includes(busca.toLowerCase())
-  );
+  const transacoesFiltradas = transacoes.filter((t: any) => {
+    const matchesSearch =
+      t.descricao.toLowerCase().includes(busca.toLowerCase()) ||
+      t.categoria.toLowerCase().includes(busca.toLowerCase());
+    if (!matchesSearch) return false;
+    if (filters.startDate && t.dataOriginal < filters.startDate) return false;
+    if (filters.endDate && t.dataOriginal > filters.endDate) return false;
+    if (filters.accountId && filters.accountId !== "todas" && t.account_id !== filters.accountId) return false;
+    if (filters.categoria && filters.categoria !== "todas" && t.categoria.toLowerCase() !== filters.categoria.toLowerCase()) return false;
+    if (filters.tipo && filters.tipo !== "todas") {
+      const isTransfer = t.categoria.toLowerCase() === "transferência" || t.tipoOriginal === "transfer";
+      if (filters.tipo === "transferencia" && !isTransfer) return false;
+      if (filters.tipo === "receita" && (t.tipoOriginal !== "income" || isTransfer)) return false;
+      if (filters.tipo === "despesa" && (t.tipoOriginal !== "expense" || isTransfer)) return false;
+    }
+    return true;
+  });
 
   return (
     <SidebarProvider>
       <div className="min-h-screen flex w-full bg-background">
         <DashboardSidebar />
-        <div className="flex-1 flex flex-col">
+        <div className="flex-1 min-w-0 flex flex-col">
           <DashboardHeader />
           <main className="flex-1 p-4 md:p-6 overflow-auto pb-nav">
             <div className="max-w-7xl mx-auto space-y-4 md:space-y-6">
@@ -149,6 +236,13 @@ export default function Transacoes() {
                 </Button>
               </div>
 
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="outline" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mês anterior">‹</Button>
+                <label className="text-sm" htmlFor="transaction-month">Período</label>
+                <input id="transaction-month" type="month" className="rounded-md border bg-background p-2 min-w-0" value={month} max={currentMonth}
+                  onChange={e => { if (/^\d{4}-\d{2}$/.test(e.target.value) && e.target.value <= currentMonth) setMonth(e.target.value); }} />
+                <Button variant="outline" disabled={month >= currentMonth} onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Próximo mês">›</Button>
+              </div>
               {/* Filtros */}
               <Card>
                 <CardContent className="p-3 md:p-4">
@@ -183,7 +277,7 @@ export default function Transacoes() {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
-                    {transacoesFiltradas.length === 0 ? (
+                    {isPending ? <p aria-busy="true">Carregando transações…</p> : isError ? <div role="alert">Não foi possível carregar o histórico. <Button variant="outline" onClick={() => refetch()}>Tentar novamente</Button></div> : transacoesFiltradas.length === 0 ? (
                       <div className="text-center py-8 text-muted-foreground">
                         Nenhuma transação encontrada.
                       </div>
@@ -256,8 +350,52 @@ export default function Transacoes() {
       <MobileBottomNav />
 
       <NovaTransacaoModal open={novaTransacaoOpen} onOpenChange={setNovaTransacaoOpen} />
-      <FiltroModal open={filtroOpen} onOpenChange={setFiltroOpen} tipo="transacoes" />
+      <FiltroModal
+        open={filtroOpen}
+        onOpenChange={setFiltroOpen}
+        tipo="transacoes"
+        accounts={accountsList}
+        initialFilters={filters}
+        onApply={setFilters}
+      />
       <ExportarModal open={exportarOpen} onOpenChange={setExportarOpen} tipo="transações" />
+
+      <Dialog open={Boolean(transacaoParaEditar)} onOpenChange={(v) => { if (!v) setTransacaoParaEditar(null); }}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Editar Transação</DialogTitle>
+            <DialogDescription>
+              A alteração ajusta o saldo da conta atomicamente e registra trilha de auditoria.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveEdit} className="space-y-4">
+            <div className="grid gap-2">
+              <Label htmlFor="edit-desc">Descrição</Label>
+              <Input id="edit-desc" value={editDescricao} onChange={(e) => setEditDescricao(e.target.value)} required />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid gap-2">
+                <Label htmlFor="edit-valor">Valor</Label>
+                <Input id="edit-valor" type="number" step="0.01" min="0.01" value={editValor} onChange={(e) => setEditValor(e.target.value)} required />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="edit-data">Data</Label>
+                <Input id="edit-data" type="date" value={editData} onChange={(e) => setEditData(e.target.value)} required />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="edit-cat">Categoria</Label>
+              <Input id="edit-cat" value={editCategoria} onChange={(e) => setEditCategoria(e.target.value)} required />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setTransacaoParaEditar(null)}>Cancelar</Button>
+              <Button type="submit" className="gradient-primary" disabled={updateTransaction.isPending}>
+                {updateTransaction.isPending ? "Salvando..." : "Salvar"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </SidebarProvider>
   );
 }

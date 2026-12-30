@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -7,19 +8,19 @@ import { ProtectedRoute } from "@/components/ProtectedRoute";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import AuthCallback from "./pages/AuthCallback";
-import Dashboard from "./pages/Dashboard";
-import Contas from "./pages/Contas";
-import Transacoes from "./pages/Transacoes";
-import Cartoes from "./pages/Cartoes";
-import Investimentos from "./pages/Investimentos";
-import Metas from "./pages/Metas";
-import Relatorios from "./pages/Relatorios";
-import Familia from "./pages/Familia";
-import Empresa from "./pages/Empresa";
-import Configuracoes from "./pages/Configuracoes";
-import Admin from "./pages/Admin";
-import GastosFixos from "./pages/GastosFixos";
-import Ajuda from "./pages/Ajuda";
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Contas = lazy(() => import("./pages/Contas"));
+const Transacoes = lazy(() => import("./pages/Transacoes"));
+const Cartoes = lazy(() => import("./pages/Cartoes"));
+const Investimentos = lazy(() => import("./pages/Investimentos"));
+const Metas = lazy(() => import("./pages/Metas"));
+const Relatorios = lazy(() => import("./pages/Relatorios"));
+const Familia = lazy(() => import("./pages/Familia"));
+const Empresa = lazy(() => import("./pages/Empresa"));
+const Configuracoes = lazy(() => import("./pages/Configuracoes"));
+const Admin = lazy(() => import("./pages/Admin"));
+const GastosFixos = lazy(() => import("./pages/GastosFixos"));
+const Ajuda = lazy(() => import("./pages/Ajuda"));
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -30,6 +31,7 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <Suspense fallback={<div className="min-h-screen grid place-items-center" role="status">Carregando…</div>}>
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/auth" element={<Auth />} />
@@ -52,6 +54,7 @@ const App = () => (
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </Suspense>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>

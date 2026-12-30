@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -19,21 +19,74 @@ import {
 } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 
+export type TransactionFilters = {
+  startDate: string;
+  endDate: string;
+  tipo: string;
+  categoria: string;
+  accountId: string;
+};
+
+export const EMPTY_TRANSACTION_FILTERS: TransactionFilters = {
+  startDate: "",
+  endDate: "",
+  tipo: "todas",
+  categoria: "todas",
+  accountId: "todas",
+};
+
 interface FiltroModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   tipo?: "transacoes" | "relatorios";
+  accounts?: Array<{ id: string; name: string }>;
+  initialFilters?: TransactionFilters;
+  onApply?: (filters: TransactionFilters) => void;
 }
 
-export function FiltroModal({ open, onOpenChange, tipo = "transacoes" }: FiltroModalProps) {
-  const [dataInicio, setDataInicio] = useState("");
-  const [dataFim, setDataFim] = useState("");
-  const [categoria, setCategoria] = useState("");
-  const [conta, setConta] = useState("");
-  const [tipoTransacao, setTipoTransacao] = useState("");
+export function FiltroModal({
+  open,
+  onOpenChange,
+  tipo = "transacoes",
+  accounts = [],
+  initialFilters = EMPTY_TRANSACTION_FILTERS,
+  onApply,
+}: FiltroModalProps) {
+  const [dataInicio, setDataInicio] = useState(initialFilters.startDate);
+  const [dataFim, setDataFim] = useState(initialFilters.endDate);
+  const [categoria, setCategoria] = useState(initialFilters.categoria || "todas");
+  const [conta, setConta] = useState(initialFilters.accountId || "todas");
+  const [tipoTransacao, setTipoTransacao] = useState(initialFilters.tipo || "todas");
+
+  useEffect(() => {
+    if (open) {
+      setDataInicio(initialFilters.startDate);
+      setDataFim(initialFilters.endDate);
+      setCategoria(initialFilters.categoria || "todas");
+      setConta(initialFilters.accountId || "todas");
+      setTipoTransacao(initialFilters.tipo || "todas");
+    }
+  }, [open, initialFilters]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (dataInicio && dataFim && dataInicio > dataFim) {
+      toast({
+        title: "Intervalo inválido",
+        description: "A data inicial não pode ser maior que a data final.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    onApply?.({
+      startDate: dataInicio,
+      endDate: dataFim,
+      tipo: tipoTransacao || "todas",
+      categoria: categoria || "todas",
+      accountId: conta || "todas",
+    });
+
     toast({
       title: "Filtros aplicados!",
       description: "Os resultados foram atualizados.",
@@ -44,12 +97,14 @@ export function FiltroModal({ open, onOpenChange, tipo = "transacoes" }: FiltroM
   const handleLimpar = () => {
     setDataInicio("");
     setDataFim("");
-    setCategoria("");
-    setConta("");
-    setTipoTransacao("");
+    setCategoria("todas");
+    setConta("todas");
+    setTipoTransacao("todas");
+    onApply?.(EMPTY_TRANSACTION_FILTERS);
     toast({
       title: "Filtros limpos!",
     });
+    onOpenChange(false);
   };
 
   return (
@@ -63,7 +118,7 @@ export function FiltroModal({ open, onOpenChange, tipo = "transacoes" }: FiltroM
         </DialogHeader>
         <form onSubmit={handleSubmit}>
           <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="dataInicio">Data início</Label>
                 <Input
@@ -107,11 +162,13 @@ export function FiltroModal({ open, onOpenChange, tipo = "transacoes" }: FiltroM
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="todas">Todas</SelectItem>
-                      <SelectItem value="alimentacao">Alimentação</SelectItem>
+                      <SelectItem value="alimentação">Alimentação</SelectItem>
                       <SelectItem value="transporte">Transporte</SelectItem>
                       <SelectItem value="moradia">Moradia</SelectItem>
-                      <SelectItem value="saude">Saúde</SelectItem>
+                      <SelectItem value="saúde">Saúde</SelectItem>
                       <SelectItem value="lazer">Lazer</SelectItem>
+                      <SelectItem value="salário">Salário</SelectItem>
+                      <SelectItem value="outros">Outros</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -123,9 +180,11 @@ export function FiltroModal({ open, onOpenChange, tipo = "transacoes" }: FiltroM
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="todas">Todas</SelectItem>
-                      <SelectItem value="nubank">Nubank</SelectItem>
-                      <SelectItem value="itau">Itaú</SelectItem>
-                      <SelectItem value="bradesco">Bradesco</SelectItem>
+                      {accounts.map((acc) => (
+                        <SelectItem key={acc.id} value={acc.id}>
+                          {acc.name}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>

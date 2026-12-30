@@ -31,6 +31,7 @@ import {
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { localToday } from "@/lib/financial-period";
 
 export default function Cartoes() {
   const queryClient = useQueryClient();
@@ -46,6 +47,19 @@ export default function Cartoes() {
   const [gastoParaEditar, setGastoParaEditar] = useState<any>(null);
   const [pagarFaturaOpen, setPagarFaturaOpen] = useState(false);
   const [verFaturaOpen, setVerFaturaOpen] = useState(false);
+  const [invoiceAccountId, setInvoiceAccountId] = useState("");
+  const [invoiceMonth, setInvoiceMonth] = useState(localToday().slice(0, 7));
+  const [invoicePayDate, setInvoicePayDate] = useState(localToday());
+  const [invoicePayAmount, setInvoicePayAmount] = useState("");
+
+  const { data: accounts = [] } = useQuery({
+    queryKey: ['accounts'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('accounts').select('id, name').order('name');
+      if (error) throw error;
+      return data || [];
+    },
+  });
 
   const { data: cartoes = [] } = useQuery({
     queryKey: ['credit_cards'],
@@ -198,24 +212,38 @@ export default function Cartoes() {
   });
 
   const pagarFatura = useMutation({
-    mutationFn: async (cardId: string) => {
-      // Deletar os gastos limpará o saldo via Trigger
-      const { error } = await supabase
-        .from('card_expenses')
-        .delete()
-        .eq('credit_card_id', cardId);
-
+    mutationFn: async (payload: { cardId: string; referenceMonth: string; accountId: string; amount: number; paymentDate: string }) => {
+      const { error } = await supabase.rpc('rpc_pay_credit_card_invoice', {
+        p_credit_card_id: payload.cardId,
+        p_reference_month: payload.referenceMonth,
+        p_account_id: payload.accountId,
+        p_amount: payload.amount,
+        p_payment_date: payload.paymentDate,
+        p_idempotency_key: crypto.randomUUID(),
+      });
       if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['credit_cards'] });
       queryClient.invalidateQueries({ queryKey: ['card_expenses'] });
-      toast({ title: "Fatura paga!", description: "A fatura foi quitada com sucesso." });
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-balances'] });
+      queryClient.invalidateQueries({ queryKey: ['reports-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['cash-flow'] });
+      toast({
+        title: "Fatura paga!",
+        description: "Pagamento lançado no caixa bancário preservando o histórico de compras.",
+      });
       setVerFaturaOpen(false);
     },
-    onError: (error: any) => {
-      toast({ title: "Erro", description: error.message, variant: "destructive" });
-    }
+    onError: (error: Error) => {
+      toast({
+        title: "Erro ao pagar fatura",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
   });
 
   /* handleExcluirSaldoManual removido pois a correção é automática via BD */
@@ -292,14 +320,31 @@ export default function Cartoes() {
 
   const handleVerFatura = (cartao: any) => {
     setCartaoSelecionado(cartao);
+    setInvoiceMonth(localToday().slice(0, 7));
+    setInvoicePayDate(localToday());
+    setInvoicePayAmount(String(cartao.usado || 0));
+    setInvoiceAccountId(accounts[0]?.id || "");
     setVerFaturaOpen(true);
   };
 
   const handleConfirmarPagamento = () => {
     if (!cartaoSelecionado) return;
-    if (confirm(`Deseja confirmar o pagamento da fatura de R$ ${cartaoSelecionado.usado.toLocaleString('pt-BR')}?`)) {
-      pagarFatura.mutate(cartaoSelecionado.id);
+    const amount = parseFloat(invoicePayAmount);
+    if (!invoiceAccountId) {
+      toast({ title: "Conta obrigatória", description: "Selecione a conta bancária para o pagamento.", variant: "destructive" });
+      return;
     }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast({ title: "Valor inválido", description: "Informe um valor maior que zero.", variant: "destructive" });
+      return;
+    }
+    pagarFatura.mutate({
+      cardId: cartaoSelecionado.id,
+      referenceMonth: invoiceMonth,
+      accountId: invoiceAccountId,
+      amount,
+      paymentDate: invoicePayDate || localToday(),
+    });
   };
 
   const proximoVencimento = cartoes.length > 0
@@ -656,6 +701,35 @@ export default function Cartoes() {
               </div>
             )}
           </div>
+          {cartaoSelecionado?.usado > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t pt-3">
+              <div className="grid gap-1.5">
+                <Label htmlFor="inv-account">Conta pagadora</Label>
+                <Select value={invoiceAccountId} onValueChange={setInvoiceAccountId}>
+                  <SelectTrigger id="inv-account">
+                    <SelectValue placeholder="Selecione a conta" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {accounts.map((acc) => (
+                      <SelectItem key={acc.id} value={acc.id}>{acc.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="inv-amount">Valor a pagar (R$)</Label>
+                <Input id="inv-amount" type="number" step="0.01" min="0.01" value={invoicePayAmount} onChange={(e) => setInvoicePayAmount(e.target.value)} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="inv-month">Ciclo (YYYY-MM)</Label>
+                <Input id="inv-month" type="month" value={invoiceMonth} onChange={(e) => setInvoiceMonth(e.target.value)} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="inv-date">Data do pagamento</Label>
+                <Input id="inv-date" type="date" value={invoicePayDate} onChange={(e) => setInvoicePayDate(e.target.value)} />
+              </div>
+            </div>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setVerFaturaOpen(false)}>
               Fechar
@@ -663,9 +737,9 @@ export default function Cartoes() {
             <Button
               className="gradient-primary"
               onClick={handleConfirmarPagamento}
-              disabled={!cartaoSelecionado?.usado || cartaoSelecionado?.usado === 0}
+              disabled={!cartaoSelecionado?.usado || cartaoSelecionado?.usado === 0 || pagarFatura.isPending}
             >
-              Confirmar Pagamento
+              {pagarFatura.isPending ? "Pagando..." : "Pagar Fatura (Caixa)"}
             </Button>
           </DialogFooter>
         </DialogContent>
