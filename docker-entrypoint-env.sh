@@ -5,8 +5,11 @@ escape_js() {
   printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
 }
 
-URL_VAL="$(escape_js "${VITE_SUPABASE_URL:-}")"
-KEY_VAL="$(escape_js "${VITE_SUPABASE_ANON_KEY:-}")"
+RAW_URL="${VITE_SUPABASE_URL:-${NEXT_PUBLIC_SUPABASE_URL:-${SUPABASE_URL:-}}}"
+RAW_KEY="${VITE_SUPABASE_ANON_KEY:-${VITE_SUPABASE_PUBLISHABLE_KEY:-${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:-${NEXT_PUBLIC_SUPABASE_ANON_KEY:-${SUPABASE_ANON_KEY:-}}}}}"
+
+URL_VAL="$(escape_js "${RAW_URL}")"
+KEY_VAL="$(escape_js "${RAW_KEY}")"
 
 cat <<EOF > /usr/share/nginx/html/env-config.js
 window.__ENV__ = {
