@@ -11,12 +11,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
 
 export function DashboardHeader() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [userName, setUserName] = useState("Usuário");
   const [userEmail, setUserEmail] = useState("");
   const [userRole, setUserRole] = useState("user");
@@ -47,6 +49,7 @@ export function DashboardHeader() {
   }, []);
 
   const handleLogout = async () => {
+    queryClient.clear();
     await supabase.auth.signOut();
     navigate("/auth");
   };

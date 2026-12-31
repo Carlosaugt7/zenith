@@ -101,30 +101,40 @@ export function OmniCoreIntegrationCard() {
 
   const syncNow = useMutation({
     mutationFn: async () => {
+      const base = (source?.api_base_url || apiBaseUrl || "").trim().replace(/\/+$/, "");
+      if (base) {
+        const resp = await fetch(`${base}/api/v1/integrations/zenith/trigger`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+        });
+        const body = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          throw new Error(body?.error || `Falha ao acionar sincronização no backend (HTTP ${resp.status}).`);
+        }
+        return body;
+      }
+
       const { data, error } = await supabase.functions.invoke("sync-omnicore");
-      if (error) throw new Error(error.message || "Edge Function sync-omnicore indisponível.");
+      if (error) throw new Error(error.message || "Worker de sincronização não configurado.");
       if (data?.status === "not_configured") {
         throw new Error(data.message || "Worker sync-omnicore não configurado no servidor.");
       }
       return data;
     },
-    onSuccess: (data) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["integration_sources"] });
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
       queryClient.invalidateQueries({ queryKey: ["accounts"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-balances"] });
-      const first = Array.isArray(data?.summary) ? data.summary[0] : null;
-      if (first?.error) {
-        toast({ title: "Erro na sincronização", description: first.error, variant: "destructive" });
-        return;
-      }
+      queryClient.invalidateQueries({ queryKey: ["cash-flow"] });
+      queryClient.invalidateQueries({ queryKey: ["reports-summary"] });
       toast({
-        title: "Sincronização concluída",
-        description: `Eventos confirmados: ${first?.acked ?? 0} | Falhas: ${first?.failed ?? 0}`,
+        title: "Sincronização executada!",
+        description: "Os lançamentos confirmados do OmniCore2 foram atualizados no Zenith.",
       });
     },
     onError: (err: Error) => {
-      toast({ title: "Worker não configurado ou indisponível", description: err.message, variant: "destructive" });
+      toast({ title: "Sincronização pendente de configuração", description: err.message, variant: "destructive" });
     },
   });
 

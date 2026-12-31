@@ -8,9 +8,20 @@ export const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
     const location = useLocation();
 
     useEffect(() => {
-        supabase.auth.getSession().then(({ data: { session } }) => {
-            setSession(!!session);
-        });
+        supabase.auth
+            .getSession()
+            .then(async ({ data: { session }, error }) => {
+                if (error) {
+                    await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+                    setSession(false);
+                    return;
+                }
+                setSession(!!session);
+            })
+            .catch(async () => {
+                await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+                setSession(false);
+            });
 
         const {
             data: { subscription },

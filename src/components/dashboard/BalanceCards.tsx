@@ -4,7 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { localToday, monthRange, summarize, cents } from "@/lib/financial-period";
+import { localToday, monthRange, summarize, cents, type FinanceScope } from "@/lib/financial-period";
 import { fetchPeriodTransactions } from "@/lib/financial-query";
 
 // Remover dados estáticos balanceData
@@ -28,14 +28,18 @@ const itemVariants = {
   },
 };
 
-export function BalanceCards({ month = localToday().slice(0, 7) }: { month?: string }) {
+export function BalanceCards({ month = localToday().slice(0, 7), scope = "all" }: { month?: string; scope?: FinanceScope }) {
   const { data: dashboardData, isPending, isError } = useQuery({
-    queryKey: ['dashboard-balances', month],
+    queryKey: ['dashboard-balances', month, scope],
     queryFn: async () => {
       const range = monthRange(month);
+      let accountsQuery = supabase.from('accounts').select('balance,type,is_corporate');
+      if (scope === 'personal') accountsQuery = accountsQuery.or('is_corporate.eq.false,is_corporate.is.null');
+      if (scope === 'business') accountsQuery = accountsQuery.eq('is_corporate', true);
+
       const [accountsResult, transactions, cardsResult] = await Promise.all([
-        supabase.from('accounts').select('balance,type').or('is_corporate.eq.false,is_corporate.is.null'),
-        fetchPeriodTransactions(range, 'personal'),
+        accountsQuery,
+        fetchPeriodTransactions(range, scope),
         supabase.from('credit_cards').select('used_amount'),
       ]);
       if (accountsResult.error) throw accountsResult.error;

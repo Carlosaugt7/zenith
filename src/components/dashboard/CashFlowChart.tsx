@@ -9,7 +9,7 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, ResponsiveContainer } fro
 import { useState } from "react";
 
 import { useQuery } from "@tanstack/react-query";
-import { chartBuckets, summarize, localToday } from "@/lib/financial-period";
+import { chartBuckets, summarize, localToday, type FinanceScope } from "@/lib/financial-period";
 import { fetchPeriodTransactions } from "@/lib/financial-query";
 
 const chartConfig = {
@@ -25,15 +25,15 @@ const chartConfig = {
 
 const periods = ["7D", "1M", "3M", "6M", "1A"];
 
-export function CashFlowChart({ month = localToday().slice(0, 7) }: { month?: string }) {
+export function CashFlowChart({ month = localToday().slice(0, 7), scope = "all" }: { month?: string; scope?: FinanceScope }) {
   const [activePeriod, setActivePeriod] = useState("6M");
   const today = localToday();
   const { data: chartData = [], isPending, isError, refetch } = useQuery({
-    queryKey: ['cash-flow', month, activePeriod, today],
+    queryKey: ['cash-flow', month, activePeriod, today, scope],
     queryFn: async () => {
       const buckets = chartBuckets(month, activePeriod, today);
       const transactions = await fetchPeriodTransactions(
-        { start: buckets[0].start, end: buckets[buckets.length - 1].end }, 'personal');
+        { start: buckets[0].start, end: buckets[buckets.length - 1].end }, scope);
       return buckets.map(bucket => {
         const totals = summarize(transactions, bucket);
         return { month: bucket.label, receitas: totals.income, despesas: totals.expense };

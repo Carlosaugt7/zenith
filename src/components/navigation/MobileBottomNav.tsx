@@ -29,7 +29,6 @@ const moreNavItems = [
     { label: "Metas", href: "/metas" },
     { label: "Relatórios", href: "/relatorios" },
     { label: "Família", href: "/familia" },
-    { label: "Empresa", href: "/empresa" },
     { label: "Configurações", href: "/configuracoes" },
     { label: "Ajuda", href: "/ajuda" },
 ];
