@@ -11,7 +11,7 @@ RAW_KEY="${VITE_SUPABASE_ANON_KEY:-${VITE_SUPABASE_PUBLISHABLE_KEY:-${NEXT_PUBLI
 URL_VAL="$(escape_js "${RAW_URL}")"
 KEY_VAL="$(escape_js "${RAW_KEY}")"
 
-cat <<EOF > /usr/share/nginx/html/env-config.js
+cat <<EOF > /usr/share/nginx/html/runtime-env.js
 window.__ENV__ = {
   VITE_SUPABASE_URL: "${URL_VAL}",
   VITE_SUPABASE_ANON_KEY: "${KEY_VAL}"
