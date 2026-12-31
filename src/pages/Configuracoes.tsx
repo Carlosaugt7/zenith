@@ -3,6 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
+import { MobileBottomNav } from "@/components/navigation/MobileBottomNav";
+import { OmniCoreIntegrationCard } from "@/components/integrations/OmniCoreIntegrationCard";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -104,9 +106,9 @@ export default function Configuracoes() {
     <SidebarProvider>
       <div className="min-h-screen flex w-full bg-background">
         <DashboardSidebar />
-        <div className="flex-1 flex flex-col">
+        <div className="flex-1 min-w-0 flex flex-col">
           <DashboardHeader />
-          <main className="flex-1 p-6 overflow-auto">
+          <main className="flex-1 p-4 md:p-6 overflow-auto pb-nav">
             <div className="max-w-4xl mx-auto space-y-6">
               {/* Header */}
               <div>
@@ -287,6 +289,8 @@ export default function Configuracoes() {
               </Card>
 
               {/* Dados */}
+              <OmniCoreIntegrationCard />
+
               <Card>
                 <CardHeader>
                   <div className="flex items-center gap-2">
@@ -337,6 +341,7 @@ export default function Configuracoes() {
         confirmLabel="Sim, excluir minha conta"
         variant="destructive"
       />
+      <MobileBottomNav />
     </SidebarProvider>
   );
 }

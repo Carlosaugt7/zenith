@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
+import { MobileBottomNav } from "@/components/navigation/MobileBottomNav";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
     Table,
@@ -279,9 +280,9 @@ export default function Admin() {
         <SidebarProvider>
             <div className="min-h-screen flex w-full bg-background">
                 <DashboardSidebar />
-                <div className="flex-1 flex flex-col">
+                <div className="flex-1 min-w-0 flex flex-col">
                     <DashboardHeader />
-                    <main className="flex-1 p-6 overflow-auto">
+                    <main className="flex-1 p-4 md:p-6 overflow-auto pb-nav">
                         <div className="max-w-7xl mx-auto space-y-6">
                             <div>
                                 <h1 className="text-2xl font-display font-bold text-foreground">Painel Admin</h1>
@@ -494,6 +495,7 @@ export default function Admin() {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+            <MobileBottomNav />
         </SidebarProvider>
     );
 }

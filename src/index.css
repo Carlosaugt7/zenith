@@ -275,12 +275,18 @@
 
   /* Bottom navigation spacer */
   .pb-nav {
-    padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
   }
 
   @media (min-width: 768px) {
     .pb-nav {
-      padding-bottom: 0;
+      padding-bottom: 1.5rem;
     }
   }
+}
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
 }
