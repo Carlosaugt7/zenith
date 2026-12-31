@@ -12,6 +12,12 @@ RUN npm ci
 # Copia o código fonte
 COPY . .
 
+# Variáveis de ambiente em tempo de build para o Vite (passadas pelo EasyPanel/Docker build-arg)
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_ANON_KEY
+ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL
+ENV VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY
+
 # Realiza o build da aplicação
 RUN npm run build
 
