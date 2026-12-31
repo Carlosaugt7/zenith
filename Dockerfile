@@ -30,6 +30,10 @@ COPY --from=build /app/dist /usr/share/nginx/html
 # Copia arquivo de configuração customizado do Nginx
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
+# Injeta variáveis públicas (VITE_SUPABASE_URL/ANON_KEY) em runtime via /env-config.js
+COPY docker-entrypoint-env.sh /docker-entrypoint.d/40-env-config.sh
+RUN sed -i 's/\r$//' /docker-entrypoint.d/40-env-config.sh && chmod +x /docker-entrypoint.d/40-env-config.sh
+
 # O Nginx padrão já expõe a porta 80, mas é boa prática documentar
 EXPOSE 80
 
