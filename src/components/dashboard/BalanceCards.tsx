@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { Wallet, TrendingUp, TrendingDown, PiggyBank, ArrowUpRight, ArrowDownRight, CreditCard } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -29,37 +30,53 @@ const itemVariants = {
 };
 
 export function BalanceCards({ month = localToday().slice(0, 7), scope = "all" }: { month?: string; scope?: FinanceScope }) {
-  const { data: dashboardData, isPending, isError } = useQuery({
+  const { data: dashboardData, isPending, isError, error, refetch } = useQuery({
     queryKey: ['dashboard-balances', month, scope],
     queryFn: async () => {
       const range = monthRange(month);
-      let accountsQuery = supabase.from('accounts').select('balance,type,is_corporate');
+      let accountsQuery = supabase.from('accounts').select('id,balance,type,is_corporate');
       if (scope === 'personal') accountsQuery = accountsQuery.or('is_corporate.eq.false,is_corporate.is.null');
       if (scope === 'business') accountsQuery = accountsQuery.eq('is_corporate', true);
 
       const [accountsResult, transactions, cardsResult] = await Promise.all([
         accountsQuery,
         fetchPeriodTransactions(range, scope),
-        supabase.from('credit_cards').select('used_amount'),
+        scope === 'business'
+          ? Promise.resolve({ data: [] as Array<{ used_amount: number | null }>, error: null })
+          : supabase.from('credit_cards').select('used_amount'),
       ]);
       if (accountsResult.error) throw accountsResult.error;
       if (cardsResult.error) throw cardsResult.error;
       const accounts = accountsResult.data || [];
-      // Saldo de conta pode ser negativo; não use o validador de valor de lançamento.
-      const accountTotal = (rows: typeof accounts) => rows.reduce((sum, a) => sum + Math.round(Number(a.balance) * 100), 0) / 100;
+      const accountTotal = (rows: typeof accounts) => rows.reduce((sum, a) => sum + Math.round(Number(a.balance || 0) * 100), 0) / 100;
       const totals = summarize(transactions, range);
+      const cardCents = (cardsResult.data || []).reduce((sum, c) => {
+        const val = Number(c.used_amount ?? 0);
+        return sum + (Number.isFinite(val) && val > 0 ? Math.round(val * 100) : 0);
+      }, 0);
       return {
         totalBalance: accountTotal(accounts),
         investments: accountTotal(accounts.filter(a => a.type === 'Investimentos' || a.type === 'Investment')),
         monthlyIncome: totals.income,
         transactionExpenses: totals.expense,
-        cardExpensesSum: (cardsResult.data || []).reduce((sum, c) => sum + cents(c.used_amount ?? 0), 0) / 100,
+        cardExpensesSum: cardCents / 100,
       };
     },
     staleTime: 0,
     refetchOnWindowFocus: true
   });
-  if (isError) return <Card className="p-4" role="alert">Não foi possível carregar os saldos. Verifique a conexão e tente novamente.</Card>;
+  if (isError) {
+    return (
+      <Card className="p-4 flex flex-wrap items-center justify-between gap-3" role="alert">
+        <span className="text-sm">
+          Não foi possível carregar os saldos{error instanceof Error ? ` (${error.message})` : ""}.
+        </span>
+        <Button variant="outline" size="sm" onClick={() => refetch()}>
+          Tentar novamente
+        </Button>
+      </Card>
+    );
+  }
   if (isPending) return <Card className="p-4" aria-busy="true">Carregando os saldos…</Card>;
 
   const balanceData = [

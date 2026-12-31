@@ -15,7 +15,7 @@ export function OmniCoreIntegrationCard() {
   const queryClient = useQueryClient();
   const { familyId } = useFamily();
   const [connectionId, setConnectionId] = useState("");
-  const [apiBaseUrl, setApiBaseUrl] = useState("");
+  const [apiBaseUrl, setApiBaseUrl] = useState("https://backend.rsconsultoria.pro");
   const [targetAccountId, setTargetAccountId] = useState("");
   const [defaultCategory, setDefaultCategory] = useState("OmniCore2");
 
@@ -67,6 +67,9 @@ export function OmniCoreIntegrationCard() {
         default_category: defaultCategory.trim() || "OmniCore2",
         status: "active",
       };
+      // Garante que a conta destino seja marcada como corporativa para refletir na aba OmniCore2 do Dashboard
+      await supabase.from("accounts").update({ is_corporate: true }).eq("id", targetAccountId);
+
       const { error } = source
         ? await supabase.from("integration_sources" as any).update(payload).eq("id", source.id)
         : await supabase.from("integration_sources" as any).insert(payload);
